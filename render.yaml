@@ -21,7 +21,4 @@ services:
       - key: GMAIL_APP_PASSWORD
         sync: false
       - key: NEXT_PUBLIC_APP_URL
-        fromService:
-          type: web
-          name: remo-ai
-          property: url
+        value: https://remo-ai.onrender.com
