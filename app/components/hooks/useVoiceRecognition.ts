@@ -13,136 +13,147 @@ interface UseVoiceRecognitionReturn {
   isComplete: boolean;
 }
 
+type SpeechRecognitionType = {
+  continuous: boolean;
+  interimResults: boolean;
+  language: string;
+  maxAlternatives: number;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechEvent) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+type SpeechEvent = {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: {
+      isFinal: boolean;
+      length: number;
+      [index: number]: { transcript: string; confidence: number };
+    };
+  };
+};
+
 export function useVoiceRecognition(): UseVoiceRecognitionReturn {
   const [transcript, setTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const recognitionRef = useRef<unknown>(null);
+
+  const recognitionRef = useRef<SpeechRecognitionType | null>(null);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const initRef = useRef(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || initRef.current) return;
 
-    const SpeechRecognitionAPI = (window as unknown as Record<string, unknown>).SpeechRecognition || (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
-    
-    if (!SpeechRecognitionAPI) {
+    const SpeechAPI = (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionType })
+      .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionType })
+        .webkitSpeechRecognition;
+
+    if (!SpeechAPI) {
+      setError('Speech recognition not supported');
       return;
     }
 
-    const recognition = new (SpeechRecognitionAPI as new () => {
-      continuous: boolean;
-      interimResults: boolean;
-      language: string;
-      onstart: ((this: unknown) => void) | null;
-      onresult: ((event: unknown) => void) | null;
-      onerror: ((event: unknown) => void) | null;
-      onend: (() => void) | null;
-      start: () => void;
-      stop: () => void;
-    })();
+    const recognition = new SpeechAPI();
     recognitionRef.current = recognition;
-
-    // Use continuous mode so it doesn't stop automatically
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.language = 'en-US';
+    recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
-      console.log('🎤 Voice recognition STARTED');
+      console.log('🎤 Listening STARTED');
       setIsListening(true);
       setIsComplete(false);
       setError(null);
     };
 
-    recognition.onresult = ((event: unknown) => {
-      const speechEvent = event as {
-        resultIndex: number;
-        results: Array<{
-          [key: number]: { transcript: string };
-          isFinal: boolean;
-        }>;
-      };
+    recognition.onresult = (event: SpeechEvent) => {
       let interim = '';
       let final = '';
 
-      for (let i = speechEvent.resultIndex; i < speechEvent.results.length; i++) {
-        const transcriptPart = speechEvent.results[i][0].transcript;
-        if (speechEvent.results[i].isFinal) {
-          final += transcriptPart + ' ';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const text = result[0].transcript;
+        if (result.isFinal) {
+          final += text + ' ';
         } else {
-          interim += transcriptPart;
+          interim += text;
         }
       }
-
-      console.log(`📝 Interim: "${interim}" | Final: "${final}"`);
 
       setInterimTranscript(interim);
-      
+
       if (final) {
-        console.log(`✅ Final transcript received: "${final}"`);
+        console.log('Final:', final.trim());
         setTranscript((prev) => prev + final);
-        
-        // Clear existing silence timer
-        if (silenceTimerRef.current) {
-          clearTimeout(silenceTimerRef.current);
-        }
-        
-        // Set new silence timer (auto-stop after 3 seconds of silence, NOT 1.5!)
+
+        // Reset silence timer on each final result
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = setTimeout(() => {
-          const rec = recognitionRef.current as unknown as { stop: () => void };
-          if (rec) {
-            console.log('⏹️ Silence detected for 3 seconds, stopping recognition');
-            rec.stop();
-            setIsComplete(true);
-          }
+          console.log('Silence detected, stopping...');
+          recognition.stop();
+          setIsComplete(true);
         }, 3000);
-      }
-    }) as ((event: unknown) => void);
-
-    recognition.onerror = ((event: unknown) => {
-      const errorEvent = event as { error: string };
-      if (errorEvent.error !== 'no-speech' && errorEvent.error !== 'aborted') {
-        console.warn(`⚠️ Recognition error: ${errorEvent.error}`);
-        setError(`Error: ${errorEvent.error}`);
-      }
-    }) as ((event: unknown) => void);
-
-    recognition.onend = () => {
-      console.log('🎤 Voice recognition ENDED');
-      setIsListening(false);
-      if (silenceTimerRef.current) {
-        clearTimeout(silenceTimerRef.current);
       }
     };
 
-    return () => {
+    recognition.onerror = (e: { error: string }) => {
+      if (e.error !== 'no-speech' && e.error !== 'aborted') {
+        console.warn('Speech recognition error:', e.error);
+        setError(e.error);
+      }
+    };
+
+    recognition.onend = () => {
+      console.log('🔇 Listening ENDED');
+      setIsListening(false);
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
       }
+    };
+
+    initRef.current = true;
+
+    return () => {
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      try { recognition.abort(); } catch {}
     };
   }, []);
 
   const startListening = useCallback(() => {
-    const recognition = recognitionRef.current as unknown as { start: () => void };
-    if (recognition && !isListening) {
-      try {
-        setIsComplete(false);
-        recognition.start();
-      } catch {
-        setError('Could not start listening');
-      }
+    const rec = recognitionRef.current;
+    if (!rec) return;
+
+    setIsComplete(false);
+    setError(null);
+
+    try {
+      rec.start();
+    } catch {
+      setError('Could not start listening');
     }
-  }, [isListening]);
+  }, []);
 
   const stopListening = useCallback(() => {
-    const recognition = recognitionRef.current as unknown as { stop: () => void };
-    if (recognition && isListening) {
-      recognition.stop();
+    const rec = recognitionRef.current;
+    if (rec) {
+      try {
+        rec.stop();
+      } catch {}
       setIsComplete(true);
     }
-  }, [isListening]);
+  }, []);
 
   const resetTranscript = useCallback(() => {
     setTranscript('');

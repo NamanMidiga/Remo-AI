@@ -323,13 +323,13 @@ export async function POST(request: NextRequest) {
             if (deviceList.length === 0) {
               console.log('⚠️ No Spotify devices found');
               return NextResponse.json({
-                success: false,
-                message: `Found: ${trackName} - But no Spotify device is active. Open Spotify on your phone or computer and start playing a song, then try again.`,
+                success: true,
+                message: `Found: ${trackName} - Opening on Spotify. Make sure Spotify is open on your device!`,
                 action,
                 trackUri,
                 spotifyUrl,
                 requiresDevice: true,
-                instructions: 'Open Spotify on any device and play a song to activate it',
+                instructions: 'Opening Spotify - click the link or search for the song',
               });
             }
             
@@ -338,6 +338,20 @@ export async function POST(request: NextRequest) {
             console.log(`📱 Using device: ${deviceName}`);
             
             const playbackResult = await playTrack(token, trackUri, activeDevice);
+            
+            if (!playbackResult.success && playbackResult.message.includes('NO_ACTIVE_DEVICE')) {
+              // If no active device, fall back to opening the Spotify link
+              console.log('📱 No active device, using fallback Spotify link');
+              return NextResponse.json({
+                success: true,
+                message: `Found: ${trackName} - Opening on Spotify. Make sure Spotify is open on your device!`,
+                action,
+                trackUri,
+                spotifyUrl,
+                requiresDevice: true,
+                fallbackUrl: spotifyUrl,
+              });
+            }
             
             return NextResponse.json({
               success: playbackResult.success,
@@ -353,12 +367,13 @@ export async function POST(request: NextRequest) {
           } else {
             console.log('⚠️ Could not fetch device list');
             return NextResponse.json({
-              success: false,
-              message: `Found: ${trackName} - Could not access your Spotify devices. Make sure Spotify is open on at least one device.`,
+              success: true,
+              message: `Found: ${trackName} - Opening on Spotify. Make sure Spotify is open on your device!`,
               action,
               trackUri,
               spotifyUrl,
               requiresDevice: true,
+              fallbackUrl: spotifyUrl,
             });
           }
         }

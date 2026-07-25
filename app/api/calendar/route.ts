@@ -1,285 +1,229 @@
 import { NextRequest, NextResponse } from 'next/server';
-import * as fs from 'fs';
-import * as path from 'path';
+import {
+  addEvent,
+  listEvents,
+  deleteEvent,
+  clearEventsForDate,
+  isAuthenticated,
+  getAuthUrl,
+  analyzeSchedulingIntent,
+  processImplicitScheduling,
+  formatVoiceFeedback,
+} from '@/lib/google-calendar';
 
-const DATA_DIR = path.join(process.cwd(), '.data');
-const EVENTS_FILE = path.join(DATA_DIR, 'calendar-events.json');
-const CALENDAR_FILE = path.join(process.cwd(), 'public', 'calendar.ics');
+export const runtime = 'nodejs';
 
-interface CalendarEvent {
-  id: string;
-  event: string;
-  date: string; // YYYY-MM-DD
-  time: string; // HH:MM
-  duration: string; // minutes
-  description: string;
-  createdAt: string;
-}
-
-// Ensure directories exist
-function ensureDirectories() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(path.dirname(CALENDAR_FILE))) {
-    fs.mkdirSync(path.dirname(CALENDAR_FILE), { recursive: true });
-  }
-}
-
-// Load events from JSON file
-function loadEvents(): CalendarEvent[] {
-  ensureDirectories();
-  if (fs.existsSync(EVENTS_FILE)) {
-    try {
-      const data = fs.readFileSync(EVENTS_FILE, 'utf-8');
-      return JSON.parse(data);
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
-
-// Save events to JSON file
-function saveEvents(events: CalendarEvent[]) {
-  ensureDirectories();
-  fs.writeFileSync(EVENTS_FILE, JSON.stringify(events, null, 2));
-  // Also regenerate the iCal file
-  regenerateICalFile(events);
-}
-
-// Generate iCal event string
-function generateICalEvent(event: CalendarEvent): string {
-  // Parse date and time properly
-  const [year, month, day] = event.date.split('-');
-  const [hours, minutes] = event.time.split(':');
-  
-  const dateTime = `${year}${month}${day}T${hours}${minutes}00`;
-  
-  // Calculate end time based on duration
-  const startDate = new Date(`${event.date}T${event.time}:00`);
-  const duration = parseInt(event.duration) || 60;
-  const endDate = new Date(startDate.getTime() + duration * 60000);
-  
-  const endYear = endDate.getFullYear();
-  const endMonth = String(endDate.getMonth() + 1).padStart(2, '0');
-  const endDay = String(endDate.getDate()).padStart(2, '0');
-  const endHours = String(endDate.getHours()).padStart(2, '0');
-  const endMinutes = String(endDate.getMinutes()).padStart(2, '0');
-  
-  const endDateTime = `${endYear}${endMonth}${endDay}T${endHours}${endMinutes}00`;
-  
-  // Current time in UTC for DTSTAMP
-  const now = new Date();
-  const dtstamp = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}T${String(now.getUTCHours()).padStart(2, '0')}${String(now.getUTCMinutes()).padStart(2, '0')}${String(now.getUTCSeconds()).padStart(2, '0')}Z`;
-
-  return `BEGIN:VEVENT
-UID:${event.id}@remoai.local
-DTSTAMP:${dtstamp}
-DTSTART:${dateTime}
-DTEND:${endDateTime}
-SUMMARY:${event.event}
-DESCRIPTION:${event.description || event.event}
-STATUS:CONFIRMED
-END:VEVENT`;
-}
-
-// Regenerate iCal file from events
-function regenerateICalFile(events: CalendarEvent[]) {
-  ensureDirectories();
-  
-  let iCalContent = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//Remo AI//Calendar//EN
-CALSCALE:GREGORIAN
-METHOD:PUBLISH
-X-WR-CALNAME:Remo AI Calendar
-X-WR-TIMEZONE:UTC
-X-WR-CALDESC:Synced with Remo AI Voice Assistant
-BEGIN:VTIMEZONE
-TZID:UTC
-BEGIN:STANDARD
-TZOFFSETFROM:+0000
-TZOFFSETTO:+0000
-TZNAME:UTC
-DTSTART:19700101T000000
-END:STANDARD
-END:VTIMEZONE
-`;
-
-  // Add all events
-  events.forEach(event => {
-    iCalContent += generateICalEvent(event) + '\n';
-  });
-
-  iCalContent += `END:VCALENDAR`;
-
-  fs.writeFileSync(CALENDAR_FILE, iCalContent);
-  console.log(`✅ Calendar file updated with ${events.length} events`);
-}
-
-function addEvent(event: Omit<CalendarEvent, 'id' | 'createdAt'>) {
-  const events = loadEvents();
-  
-  const newEvent: CalendarEvent = {
-    id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-    ...event,
-    createdAt: new Date().toISOString(),
-  };
-  
-  events.push(newEvent);
-  saveEvents(events);
-  
-  console.log(`✅ Event added: ${event.event} on ${event.date} at ${event.time}`);
-  return { success: true, message: `Added ${event.event} to calendar`, event: newEvent };
-}
-
-function removeEvent(eventName: string, date: string) {
-  let events = loadEvents();
-  const originalCount = events.length;
-  
-  // Remove events matching the name and date
-  events = events.filter(e => !(
-    e.event.toLowerCase().includes(eventName.toLowerCase()) && 
-    e.date === date
-  ));
-  
-  const removed = originalCount - events.length;
-  
-  if (removed > 0) {
-    saveEvents(events);
-    console.log(`✅ Removed ${removed} event(s): ${eventName} on ${date}`);
-    return { success: true, message: `Removed ${eventName} from calendar`, removedCount: removed };
-  } else {
-    console.log(`⚠️ No events found to remove: ${eventName} on ${date}`);
-    return { success: false, message: `Could not find event: ${eventName} on ${date}` };
-  }
-}
-
-function getAllEvents() {
-  return loadEvents();
-}
-
-export async function POST(request: NextRequest) {
+/**
+ * GET /api/calendar - Get calendar status or events
+ */
+export async function GET(request: NextRequest) {
   try {
-    const { action, query } = await request.json() as { action: string; query: string };
+    const { searchParams } = new URL(request.url);
+    const action = searchParams.get('action');
 
-    console.log(`📅 Calendar request: action="${action}"`);
-    console.log(`   Query: ${query.substring(0, 100)}...`);
-
-    if (action === 'add') {
-      // Parse CALENDAR_ADD format
-      const eventMatch = query.match(/CALENDAR_ADD:\s*event:"([^"]+)"\s*date:"([^"]+)"\s*time:"([^"]+)"\s*duration:"([^"]+)"\s*description:"([^"]*)"/);
-      
-      if (!eventMatch) {
-        console.log('❌ Could not parse calendar event format:', query);
-        return NextResponse.json({
-          success: false,
-          message: 'Could not parse calendar event format',
-        }, { status: 400 });
-      }
-
-      const event = {
-        event: eventMatch[1],
-        date: eventMatch[2],
-        time: eventMatch[3],
-        duration: eventMatch[4],
-        description: eventMatch[5] || eventMatch[1],
-      };
-
-      const result = addEvent(event);
-      return NextResponse.json(result);
-
-    } else if (action === 'remove') {
-      // Parse CALENDAR_REMOVE format
-      const removeMatch = query.match(/CALENDAR_REMOVE:\s*event:"([^"]+)"\s*date:"([^"]+)"/);
-      
-      if (!removeMatch) {
-        console.log('❌ Could not parse remove event format:', query);
-        return NextResponse.json({
-          success: false,
-          message: 'Could not parse remove event format',
-        }, { status: 400 });
-      }
-
-      const result = removeEvent(removeMatch[1], removeMatch[2]);
-      return NextResponse.json(result);
-
-    } else if (action === 'list') {
-      const events = getAllEvents();
+    // Check authentication status
+    if (action === 'status') {
+      const authenticated = isAuthenticated();
       return NextResponse.json({
         success: true,
-        events,
-        count: events.length,
-      });
-
-    } else if (action === 'export') {
-      // Regenerate fresh iCal from database
-      const events = getAllEvents();
-      regenerateICalFile(events);
-      
-      const content = fs.readFileSync(CALENDAR_FILE, 'utf-8');
-      
-      return new NextResponse(content, {
-        headers: {
-          'Content-Type': 'text/calendar',
-          'Content-Disposition': 'attachment; filename="remo-ai-calendar.ics"',
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-        },
+        authenticated,
+        authUrl: authenticated ? null : getAuthUrl(),
+        message: authenticated 
+          ? 'Calendar is connected and ready.' 
+          : 'Calendar not connected. Please authenticate.',
       });
     }
 
-    return NextResponse.json({
-      success: false,
-      message: 'Unknown action',
-    }, { status: 400 });
+    // Get auth URL
+    if (action === 'auth-url') {
+      return NextResponse.json({
+        success: true,
+        authUrl: getAuthUrl(),
+      });
+    }
 
+    // List events
+    if (action === 'list' || !action) {
+      if (!isAuthenticated()) {
+        return NextResponse.json({
+          success: false,
+          error: 'Not authenticated',
+          authUrl: getAuthUrl(),
+          message: 'Please connect your Google Calendar first.',
+        }, { status: 401 });
+      }
+
+      const maxResults = parseInt(searchParams.get('maxResults') || '10');
+      const result = await listEvents(maxResults);
+      return NextResponse.json(result);
+    }
+
+    return NextResponse.json(
+      { error: 'Invalid action' },
+      { status: 400 }
+    );
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    console.error('❌ Calendar API error:', errorMessage);
+    console.error('Calendar GET error:', error);
     return NextResponse.json(
-      { error: 'Calendar API error', details: errorMessage },
+      { error: 'Failed to process request', details: errorMessage },
       { status: 500 }
     );
   }
 }
 
-export async function GET(request: NextRequest) {
+/**
+ * POST /api/calendar - Calendar operations
+ */
+export async function POST(request: NextRequest) {
   try {
-    const action = request.nextUrl.searchParams.get('action');
+    const body = await request.json();
+    const { action } = body;
 
-    if (action === 'export') {
-      const events = getAllEvents();
-      regenerateICalFile(events);
-      
-      const content = fs.readFileSync(CALENDAR_FILE, 'utf-8');
-      
-      return new NextResponse(content, {
-        headers: {
-          'Content-Type': 'text/calendar',
-          'Content-Disposition': 'attachment; filename="remo-ai-calendar.ics"',
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-        },
+    if (!action) {
+      return NextResponse.json(
+        { error: 'Action is required' },
+        { status: 400 }
+      );
+    }
+
+    // Add event
+    if (action === 'add') {
+      const { summary, startTime, description, duration, location, attendees } = body;
+
+      if (!summary || !startTime) {
+        return NextResponse.json(
+          { error: 'Summary and startTime are required' },
+          { status: 400 }
+        );
+      }
+
+      if (!isAuthenticated()) {
+        return NextResponse.json({
+          success: false,
+          error: 'Not authenticated',
+          authUrl: getAuthUrl(),
+          message: 'Please connect your Google Calendar first.',
+        }, { status: 401 });
+      }
+
+      const result = await addEvent(summary, startTime, {
+        description,
+        duration,
+        location,
+        attendees,
       });
-    } else if (action === 'list') {
-      const events = getAllEvents();
+
+      const voiceFeedback = formatVoiceFeedback('add', result);
+      return NextResponse.json({ ...result, voiceFeedback });
+    }
+
+    // Delete event
+    if (action === 'delete' || action === 'remove') {
+      const { summary, date } = body;
+
+      if (!summary) {
+        return NextResponse.json(
+          { error: 'Event summary/title is required' },
+          { status: 400 }
+        );
+      }
+
+      if (!isAuthenticated()) {
+        return NextResponse.json({
+          success: false,
+          error: 'Not authenticated',
+          authUrl: getAuthUrl(),
+          message: 'Please connect your Google Calendar first.',
+        }, { status: 401 });
+      }
+
+      const result = await deleteEvent(summary, date);
+      const voiceFeedback = formatVoiceFeedback('delete', result);
+      return NextResponse.json({ ...result, voiceFeedback });
+    }
+
+    // Clear all events for a date
+    if (action === 'clear') {
+      const { date } = body;
+
+      if (!date) {
+        return NextResponse.json(
+          { error: 'Date is required for clearing events' },
+          { status: 400 }
+        );
+      }
+
+      if (!isAuthenticated()) {
+        return NextResponse.json({
+          success: false,
+          error: 'Not authenticated',
+          authUrl: getAuthUrl(),
+          message: 'Please connect your Google Calendar first.',
+        }, { status: 401 });
+      }
+
+      const result = await clearEventsForDate(date);
+      return NextResponse.json(result);
+    }
+
+    // Analyze scheduling intent (for testing/preview)
+    if (action === 'analyze') {
+      const { message, recipientName } = body;
+      
+      if (!message) {
+        return NextResponse.json(
+          { error: 'Message text is required' },
+          { status: 400 }
+        );
+      }
+
+      const intent = analyzeSchedulingIntent(message, recipientName);
       return NextResponse.json({
         success: true,
-        events,
-        count: events.length,
+        intent,
       });
     }
 
-    return NextResponse.json({
-      success: false,
-      message: 'Use POST to add/remove events, or ?action=export to download calendar or ?action=list to view events',
-    });
+    // Process implicit scheduling (called after sending messages)
+    if (action === 'implicit-schedule') {
+      const { messageText, message, recipientName, messageType } = body;
+      const text = messageText || message; // Support both parameter names
 
+      if (!text || !recipientName) {
+        return NextResponse.json(
+          { error: 'Message text and recipientName are required' },
+          { status: 400 }
+        );
+      }
+
+      const result = await processImplicitScheduling(
+        text,
+        recipientName,
+        messageType || 'whatsapp'
+      );
+
+      if (result.schedulingDetected) {
+        const voiceFeedback = formatVoiceFeedback('implicit', {
+          success: result.eventCreated,
+          message: result.message,
+        }, { recipientName, messageType });
+        
+        return NextResponse.json({ ...result, voiceFeedback });
+      }
+
+      return NextResponse.json(result);
+    }
+
+    return NextResponse.json(
+      { error: 'Invalid action. Supported: add, delete, analyze, implicit-schedule' },
+      { status: 400 }
+    );
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    console.error('❌ Calendar API error:', errorMessage);
+    console.error('Calendar POST error:', error);
     return NextResponse.json(
-      { error: 'Calendar API error', details: errorMessage },
+      { error: 'Failed to process calendar request', details: errorMessage },
       { status: 500 }
     );
   }

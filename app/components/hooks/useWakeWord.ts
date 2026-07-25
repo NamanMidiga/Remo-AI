@@ -18,6 +18,12 @@ export function useWakeWord(): UseWakeWordReturn {
   const restartTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isInitializedRef = useRef(false);
 
+  const wakeWordDetectedRef = useRef(wakeWordDetected);
+
+  useEffect(() => {
+    wakeWordDetectedRef.current = wakeWordDetected;
+  }, [wakeWordDetected]);
+
   // Initialize recognition instance once per component mount
   useEffect(() => {
     if (isInitializedRef.current) return;
@@ -73,7 +79,7 @@ export function useWakeWord(): UseWakeWordReturn {
           const transcript = speechEvent.results[i][0].transcript.toLowerCase().trim();
           const confidence = speechEvent.results[i][0].confidence;
 
-          console.log(`🔍 Wake word check: "${transcript}" (${(confidence * 100).toFixed(0)}%)`);
+          console.log(`🔍 Wake word check: \"${transcript}\" (${(confidence * 100).toFixed(0)}%)`);
 
           if (
             transcript.includes('hey remo') ||
@@ -112,7 +118,7 @@ export function useWakeWord(): UseWakeWordReturn {
       setIsWakeWordListening(false);
 
       // Auto-restart if we should still be listening
-      if (shouldListenRef.current && !wakeWordDetected) {
+      if (shouldListenRef.current && !wakeWordDetectedRef.current) {
         if (restartTimeoutRef.current) clearTimeout(restartTimeoutRef.current);
         restartTimeoutRef.current = setTimeout(() => {
           const rec = recognitionRef.current as unknown as { start: () => void };

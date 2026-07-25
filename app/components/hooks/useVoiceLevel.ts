@@ -21,7 +21,8 @@ export function useVoiceLevel() {
         }
 
         micStreamRef.current = stream;
-        const audioContext = new (window as any).AudioContext();
+        const AudioContextConstructor = (window as typeof window & { webkitAudioContext?: typeof AudioContext }).AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        const audioContext = new AudioContextConstructor();
         audioContextRef.current = audioContext;
 
         const analyser = audioContext.createAnalyser();
@@ -35,7 +36,7 @@ export function useVoiceLevel() {
 
         const detectVoiceLevel = () => {
           if (!analyserRef.current) return;
-          
+
           analyserRef.current.getByteFrequencyData(dataArray);
           const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
           const normalized = Math.min(average / 255, 1);
@@ -45,7 +46,7 @@ export function useVoiceLevel() {
         };
 
         detectVoiceLevel();
-      } catch (error) {
+      } catch (_error) {
         console.log('Microphone access denied or unavailable');
       }
     };

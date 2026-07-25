@@ -33,6 +33,15 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# YouTube OAuth token (sensitive - do not commit)
+.youtube_token.json
+
+# local auth/session caches (sensitive - do not commit)
+.data/google-calendar-tokens.json
+.whatsapp-session/
+.wwebjs_auth/
+.wwebjs_cache/
+
 # vercel
 .vercel
 

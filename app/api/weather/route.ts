@@ -1,15 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-interface WeatherData {
-  current: {
-    temperature_2m: number;
-    weather_code: number;
-    wind_speed_10m: number;
-    relative_humidity_2m: number;
-  };
-  location?: string;
-}
-
 // Map WMO weather codes to descriptions
 function getWeatherDescription(code: number): string {
   const weatherMap: { [key: number]: string } = {

@@ -1,0 +1,7 @@
+{"title":"ML Video Generation","scriptPoints":["Introduction to machine learning for video generation","Exploring generative models and deep learning algorithms","Applications of AI-generated videos in entertainment and education","Challenges and limitations of current machine learning models","Conclusion: The future of video generation with machine learning"],"durationSeconds":300,"generatedAt":"2025-12-26T05:44:05.272Z","format":"mp4","width":1280,"height":720,"fps":30}
+This is a placeholder video file. In production, this would be an actual MP4 video.
+To generate real videos, integrate with:
+- Synthesia API (AI avatar)
+- HeyGen API (animated)
+- FFmpeg with image sequence
+- Your custom video generation service

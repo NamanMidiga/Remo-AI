@@ -22,60 +22,69 @@ export async function POST(request: NextRequest) {
       }
 
       const videoQuery = match[1];
-      
+
       try {
-        // Fetch the YouTube search page HTML to get the first video ID
+        // Fetch from YouTube's internal API to get video ID
         const encodedQuery = encodeURIComponent(videoQuery);
-        const searchUrl = `https://www.youtube.com/results?search_query=${encodedQuery}`;
-        
+        const searchUrl = `https://www.youtube.com/results?search_query=${encodedQuery}&sp=EgIQAQ%3D%3D`;
+
+        // Try to fetch and parse search results
         const response = await fetch(searchUrl, {
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
           }
         });
-        
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch from YouTube');
+        }
+
         const html = await response.text();
-        
-        // Extract video ID from the HTML (look for watch?v= pattern)
-        const videoIdMatch = html.match(/\/watch\?v=([a-zA-Z0-9_-]{11})/);
-        
+
+        // Extract video ID from the search results HTML
+        // Look for "videoId":"..." pattern
+        const videoIdMatch = html.match(/"videoId":"([^"]+)"/);
+
         if (videoIdMatch && videoIdMatch[1]) {
+          // Found a video ID, redirect directly to play it
           const videoId = videoIdMatch[1];
-          const directPlayUrl = `https://www.youtube.com/watch?v=${videoId}&autoplay=1`;
-          
+          const youtubeUrl = `https://www.youtube.com/watch?v=${videoId}&autoplay=1`;
+
+          console.log(`✅ Found video ID: ${videoId} for query: ${videoQuery}`);
+
           return NextResponse.json({
             success: true,
-            message: `Playing "${videoQuery}" on YouTube`,
-            youtubeUrl: directPlayUrl,
+            message: `Now playing "${videoQuery}" on YouTube`,
+            youtubeUrl: youtubeUrl,
             videoQuery: videoQuery,
             videoId: videoId,
             autoplay: true,
-            action: 'open-youtube',
           });
         } else {
-          // Fallback: use search results page
+          // Fallback: use search URL with video filter
           const youtubeUrl = `https://www.youtube.com/results?search_query=${encodedQuery}&sp=EgIQAQ%3D%3D`;
+
           return NextResponse.json({
             success: true,
-            message: `Playing "${videoQuery}" on YouTube`,
+            message: `Searching "${videoQuery}" on YouTube`,
             youtubeUrl: youtubeUrl,
             videoQuery: videoQuery,
-            autoplay: true,
-            action: 'open-youtube',
+            autoplay: false,
           });
         }
-      } catch (fetchError) {
-        // Fallback: just use search URL
+      } catch (_fetchError) {
+        // Fallback to search if fetching fails
         const encodedQuery = encodeURIComponent(videoQuery);
         const youtubeUrl = `https://www.youtube.com/results?search_query=${encodedQuery}&sp=EgIQAQ%3D%3D`;
-        
+
+        console.log(`⚠️ Could not extract video ID, using search URL for: ${videoQuery}`);
+
         return NextResponse.json({
           success: true,
-          message: `Playing "${videoQuery}" on YouTube`,
+          message: `Searching "${videoQuery}" on YouTube`,
           youtubeUrl: youtubeUrl,
           videoQuery: videoQuery,
-          autoplay: true,
-          action: 'open-youtube',
+          autoplay: false,
         });
       }
     }

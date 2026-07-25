@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import VoiceOrb from './components/VoiceOrb';
-import SolarSystem from './components/SolarSystem';
+// import SolarSystem from './components/SolarSystem'; // Removed from UI
 import { useVoiceRecognition } from './components/hooks/useVoiceRecognition';
 import { useVoiceLevel } from './components/hooks/useVoiceLevel';
 import { useVoiceSynthesis } from './components/useVoiceSynthesis';
+import { useClapDetection } from './components/hooks/useClapDetection';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 
@@ -28,6 +29,20 @@ export default function Home() {
   const [notification, setNotification] = useState('');
   const [conversationHistory, setConversationHistory] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
   const previousListeningRef = useRef(false);
+
+  // Clap detection callback - always on, auto-starts listening
+  const handleClapDetected = useCallback(() => {
+    if (!isListening && !isProcessing) {
+      resetTranscript();
+      setResponse('');
+      startListening();
+      setNotification('👏👏 Double clap! Listening...');
+      setTimeout(() => setNotification(''), 2000);
+    }
+  }, [isListening, isProcessing, resetTranscript, startListening]);
+
+  // Clap detection - always on (no manual toggle needed)
+  const { isActive: isClapActive } = useClapDetection(handleClapDetected, isListening);
 
   const handleOrbClick = () => {
     if (isListening) {
@@ -186,8 +201,33 @@ export default function Home() {
               const emailData = await emailRes.json();
               if (emailData.success) {
                 console.log('✅ Email sent successfully:', emailData.recipient);
-                setNotification(`✅ Email sent to ${emailData.recipient}`);
-                setTimeout(() => setNotification(''), 4000);
+                
+                // ACTIVE LISTENER: Check for implicit scheduling intent
+                try {
+                  const scheduleRes = await fetch('/api/calendar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                      action: 'implicit-schedule',
+                      messageText: body,
+                      recipientName: recipient.split('@')[0], // Use email prefix as name
+                      messageType: 'email'
+                    }),
+                  });
+                  
+                  const scheduleData = await scheduleRes.json();
+                  if (scheduleData.schedulingDetected && scheduleData.eventCreated) {
+                    console.log('📅 Implicit scheduling detected and event created');
+                    setNotification(`✅ Email sent to ${emailData.recipient}. ${scheduleData.message}`);
+                  } else {
+                    setNotification(`✅ Email sent to ${emailData.recipient}`);
+                  }
+                } catch (scheduleError) {
+                  console.log('📅 Implicit scheduling check failed (non-critical):', scheduleError);
+                  setNotification(`✅ Email sent to ${emailData.recipient}`);
+                }
+                
+                setTimeout(() => setNotification(''), 5000);
               } else {
                 console.error('❌ Failed to send email:', emailData.error);
                 setNotification(`❌ ${emailData.error}`);
@@ -200,7 +240,406 @@ export default function Home() {
             }
           } catch (emailError) {
             console.error('❌ Email API error:', emailError);
-            setNotification('❌ Failed to send email');
+            setNotification('❌ Email sending failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle WhatsApp commands
+        if (fullResponse.includes('WHATSAPP_SEND:')) {
+          console.log('💬 Sending WhatsApp message:', fullResponse);
+          try {
+            // Parse WHATSAPP_SEND: recipient:"..." message:"..."
+            const recipientMatch = fullResponse.match(/recipient:"([^"]+)"/);
+            const messageMatch = fullResponse.match(/message:"([^"]+)"/);
+
+            if (recipientMatch && messageMatch) {
+              const recipient = recipientMatch[1]; // Can be name or phone number
+              const message = messageMatch[1];
+
+              const whatsappRes = await fetch('/api/whatsapp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'send',
+                  phoneNumber: recipient, // API accepts name or number
+                  message 
+                }),
+              });
+              
+              const whatsappData = await whatsappRes.json();
+              if (whatsappData.success) {
+                const displayName = whatsappData.contactName || recipient;
+                console.log('✅ WhatsApp message sent successfully');
+                
+                // ACTIVE LISTENER: Check for implicit scheduling intent
+                try {
+                  const scheduleRes = await fetch('/api/calendar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                      action: 'implicit-schedule',
+                      messageText: message,
+                      recipientName: displayName,
+                      messageType: 'whatsapp'
+                    }),
+                  });
+                  
+                  const scheduleData = await scheduleRes.json();
+                  if (scheduleData.schedulingDetected && scheduleData.eventCreated) {
+                    console.log('📅 Implicit scheduling detected and event created');
+                    setNotification(`✅ WhatsApp sent to ${displayName}. ${scheduleData.message}`);
+                  } else {
+                    setNotification(`✅ WhatsApp sent to ${displayName}`);
+                  }
+                } catch (scheduleError) {
+                  console.log('📅 Implicit scheduling check failed (non-critical):', scheduleError);
+                  setNotification(`✅ WhatsApp sent to ${displayName}`);
+                }
+                
+                setTimeout(() => setNotification(''), 5000);
+              } else {
+                console.error('❌ Failed to send WhatsApp:', whatsappData.error);
+                setNotification(`❌ ${whatsappData.error}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            } else {
+              console.error('❌ Could not parse WhatsApp details from response');
+              setNotification('❌ Could not parse WhatsApp details');
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (whatsappError) {
+            console.error('❌ WhatsApp API error:', whatsappError);
+            setNotification('❌ WhatsApp sending failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle WhatsApp contact registration
+        if (fullResponse.includes('WHATSAPP_REGISTER:')) {
+          console.log('📝 Registering WhatsApp contact:', fullResponse);
+          try {
+            // Parse WHATSAPP_REGISTER: name:"..." number:"..."
+            const nameMatch = fullResponse.match(/name:"([^"]+)"/);
+            const numberMatch = fullResponse.match(/number:"([^"]+)"/);
+
+            if (nameMatch && numberMatch) {
+              const name = nameMatch[1];
+              const number = numberMatch[1].replace(/[+\s-]/g, ''); // Clean number
+
+              const registerRes = await fetch('/api/whatsapp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'add-contact',
+                  name,
+                  number
+                }),
+              });
+              
+              const registerData = await registerRes.json();
+              if (registerData.success) {
+                console.log('✅ Contact registered successfully');
+                setNotification(`✅ Saved ${name} (${number})`);
+                setTimeout(() => setNotification(''), 4000);
+              } else {
+                console.error('❌ Failed to register contact:', registerData.error);
+                setNotification(`❌ ${registerData.error}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            } else {
+              console.error('❌ Could not parse contact details from response');
+              setNotification('❌ Could not parse contact details');
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (registerError) {
+            console.error('❌ Contact registration error:', registerError);
+            setNotification('❌ Contact registration failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle WhatsApp contact update
+        if (fullResponse.includes('WHATSAPP_UPDATE:')) {
+          console.log('✏️ Updating WhatsApp contact:', fullResponse);
+          try {
+            // Parse WHATSAPP_UPDATE: oldName:"..." newName:"..." newNumber:"..."
+            const oldNameMatch = fullResponse.match(/oldName:"([^"]+)"/);
+            const newNameMatch = fullResponse.match(/newName:"([^"]+)"/);
+            const newNumberMatch = fullResponse.match(/newNumber:"([^"]+)"/);
+
+            if (oldNameMatch && (newNameMatch || newNumberMatch)) {
+              const oldName = oldNameMatch[1];
+              const newName = newNameMatch ? newNameMatch[1] : undefined;
+              const newNumber = newNumberMatch ? newNumberMatch[1].replace(/[+\s-]/g, '') : undefined;
+
+              const updateRes = await fetch('/api/whatsapp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'update-contact',
+                  oldName,
+                  newName,
+                  newNumber
+                }),
+              });
+              
+              const updateData = await updateRes.json();
+              if (updateData.success) {
+                console.log('✅ Contact updated successfully');
+                setNotification(`✅ Updated ${oldName}`);
+                setTimeout(() => setNotification(''), 4000);
+              } else {
+                console.error('❌ Failed to update contact:', updateData.error);
+                setNotification(`❌ ${updateData.error}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            } else {
+              console.error('❌ Could not parse update details from response');
+              setNotification('❌ Could not parse update details');
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (updateError) {
+            console.error('❌ Contact update error:', updateError);
+            setNotification('❌ Contact update failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle WhatsApp contact deletion
+        if (fullResponse.includes('WHATSAPP_DELETE:')) {
+          console.log('🗑️ Deleting WhatsApp contact:', fullResponse);
+          try {
+            // Parse WHATSAPP_DELETE: name:"..."
+            const nameMatch = fullResponse.match(/name:"([^"]+)"/);
+
+            if (nameMatch) {
+              const name = nameMatch[1];
+
+              const deleteRes = await fetch('/api/whatsapp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'delete-contact',
+                  name
+                }),
+              });
+              
+              const deleteData = await deleteRes.json();
+              if (deleteData.success) {
+                console.log('✅ Contact deleted successfully');
+                setNotification(`✅ Deleted ${name}`);
+                setTimeout(() => setNotification(''), 4000);
+              } else {
+                console.error('❌ Failed to delete contact:', deleteData.error);
+                setNotification(`❌ ${deleteData.error}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            } else {
+              console.error('❌ Could not parse delete details from response');
+              setNotification('❌ Could not parse delete details');
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (deleteError) {
+            console.error('❌ Contact deletion error:', deleteError);
+            setNotification('❌ Contact deletion failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle WhatsApp calls (voice and video)
+        if (fullResponse.includes('WHATSAPP_CALL:')) {
+          console.log('📞 Initiating WhatsApp call:', fullResponse);
+          try {
+            // Parse WHATSAPP_CALL: recipient:"..." type:"voice|video"
+            const recipientMatch = fullResponse.match(/recipient:"([^"]+)"/);
+            const typeMatch = fullResponse.match(/type:"([^"]+)"/);
+
+            if (recipientMatch && typeMatch) {
+              const recipient = recipientMatch[1];
+              const callType = typeMatch[1]; // 'voice' or 'video'
+              const isVideo = callType.toLowerCase() === 'video';
+
+              const callRes = await fetch('/api/whatsapp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'call',
+                  phoneNumber: recipient,
+                  isVideo
+                }),
+              });
+              
+              const callData = await callRes.json();
+              if (callData.success) {
+                const emoji = isVideo ? '📹' : '📞';
+                console.log(`✅ ${callType} call initiated successfully`);
+                setNotification(`${emoji} ${callType} call to ${recipient}`);
+                setTimeout(() => setNotification(''), 4000);
+              } else {
+                console.error('❌ Failed to initiate call:', callData.error);
+                setNotification(`❌ ${callData.error}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            } else {
+              console.error('❌ Could not parse call details from response');
+              setNotification('❌ Could not parse call details');
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (callError) {
+            console.error('❌ WhatsApp call error:', callError);
+            setNotification('❌ WhatsApp call failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle WhatsApp end call
+        if (fullResponse.includes('WHATSAPP_END_CALL:')) {
+          console.log('📴 Ending WhatsApp call:', fullResponse);
+          try {
+            // Parse WHATSAPP_END_CALL: recipient:"..." (optional)
+            const recipientMatch = fullResponse.match(/recipient:"([^"]+)"/);
+            const recipient = recipientMatch ? recipientMatch[1] : undefined;
+
+            const endCallRes = await fetch('/api/whatsapp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ 
+                action: 'end-call',
+                phoneNumber: recipient
+              }),
+            });
+            
+            const endCallData = await endCallRes.json();
+            if (endCallData.success) {
+              console.log('✅ Call ended successfully');
+              setNotification(`📴 Call ended${endCallData.contactName ? ` with ${endCallData.contactName}` : ''}`);
+              setTimeout(() => setNotification(''), 4000);
+            } else {
+              console.error('❌ Failed to end call:', endCallData.error);
+              setNotification(`❌ ${endCallData.error}`);
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (endCallError) {
+            console.error('❌ WhatsApp end call error:', endCallError);
+            setNotification('❌ Failed to end call');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle Instagram commands
+        if (fullResponse.includes('INSTAGRAM_SEND:')) {
+          console.log('📸 Sending Instagram DM:', fullResponse);
+          try {
+            // Parse INSTAGRAM_SEND: recipient:"..." message:"..."
+            const recipientMatch = fullResponse.match(/recipient:"([^"]+)"/);
+            const messageMatch = fullResponse.match(/message:"([^"]+)"/);
+
+            if (recipientMatch && messageMatch) {
+              const recipient = recipientMatch[1];
+              const message = messageMatch[1];
+
+              const instagramRes = await fetch('/api/instagram', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'send',
+                  recipient, 
+                  message 
+                }),
+              });
+              
+              const instagramData = await instagramRes.json();
+              if (instagramData.success) {
+                const displayName = instagramData.fullName || recipient;
+                console.log('✅ Instagram DM sent successfully');
+                setNotification(`✅ Instagram DM sent to ${displayName}`);
+                setTimeout(() => setNotification(''), 4000);
+              } else {
+                console.error('❌ Failed to send Instagram DM:', instagramData.error);
+                setNotification(`❌ ${instagramData.error}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            } else {
+              console.error('❌ Could not parse Instagram details from response');
+              setNotification('❌ Could not parse Instagram details');
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (instagramError) {
+            console.error('❌ Instagram API error:', instagramError);
+            setNotification('❌ Instagram sending failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle LinkedIn commands - Generate and send to Naman on WhatsApp
+        if (fullResponse.includes('LINKEDIN_POST:')) {
+          console.log('💼 Generating LinkedIn post:', fullResponse);
+          try {
+            // Parse LINKEDIN_POST: prompt:"..." imageUrl:"..."
+            const promptMatch = fullResponse.match(/prompt:"([^"]+)"/);
+
+            if (promptMatch) {
+              const prompt = promptMatch[1];
+
+              // Generate the LinkedIn content
+              const generateRes = await fetch('/api/linkedin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'generate',
+                  prompt
+                }),
+              });
+              
+              const generateData = await generateRes.json();
+              if (generateData.success && generateData.content) {
+                // Format the post with hashtags for WhatsApp
+                const postText = generateData.content.text;
+                const hashtags = generateData.content.hashtags || [];
+                const hashtagString = hashtags.map((tag: string) => 
+                  tag.startsWith('#') ? tag : `#${tag}`
+                ).join(' ');
+                
+                // Create the full message for WhatsApp
+                const whatsappMessage = `📝 *LinkedIn Post Draft*\n\n${postText}\n\n${hashtagString}\n\n---\n_Copy and paste this to LinkedIn!_`;
+                
+                console.log('📤 Sending LinkedIn draft to Naman on WhatsApp');
+                
+                // Send to Naman on WhatsApp
+                const whatsappRes = await fetch('/api/whatsapp', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ 
+                    action: 'send',
+                    recipient: 'Naman',
+                    message: whatsappMessage
+                  }),
+                });
+                
+                const whatsappData = await whatsappRes.json();
+                if (whatsappData.success) {
+                  console.log('✅ LinkedIn draft sent to Naman on WhatsApp');
+                  setNotification('✅ LinkedIn post sent to your WhatsApp!');
+                  setTimeout(() => setNotification(''), 4000);
+                } else {
+                  console.error('❌ Failed to send to WhatsApp:', whatsappData.error);
+                  setNotification('❌ Failed to send LinkedIn draft to WhatsApp');
+                  setTimeout(() => setNotification(''), 4000);
+                }
+              } else {
+                console.error('❌ Failed to generate LinkedIn content');
+                setNotification('❌ Failed to generate LinkedIn content');
+                setTimeout(() => setNotification(''), 4000);
+              }
+            } else {
+              console.error('❌ Could not parse LinkedIn details from response');
+              setNotification('❌ Could not parse LinkedIn details');
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (linkedinError) {
+            console.error('❌ LinkedIn API error:', linkedinError);
+            setNotification('❌ LinkedIn draft failed');
             setTimeout(() => setNotification(''), 4000);
           }
         }
@@ -232,6 +671,92 @@ export default function Home() {
           } catch (youtubeError) {
             console.error('❌ YouTube API error:', youtubeError);
             setNotification('❌ YouTube action failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle SOCIAL_POST commands (for YouTube video generation and upload)
+        if (fullResponse.includes('SOCIAL_POST:')) {
+          console.log('📱 Social post command detected:', fullResponse);
+          try {
+            // Parse platforms and prompt from command
+            const platformMatch = fullResponse.match(/platforms:"([^"]+)"/);
+            const promptMatch = fullResponse.match(/prompt:"([^"]+)"/);
+            
+            const platforms = platformMatch ? platformMatch[1].toLowerCase() : 'youtube';
+            const postPrompt = promptMatch ? promptMatch[1] : '';
+            
+            if (postPrompt) {
+              console.log(`🎬 Generating and posting to: ${platforms} - ${postPrompt}`);
+              setNotification(`🎬 Generating ${platforms.includes('youtube') ? 'video' : 'content'}...`);
+              
+              // Determine which platforms to post to
+              const platformList = platforms.split(',').map((p: string) => p.trim());
+              
+              // For YouTube, handle it specially with video generation
+              if (platformList.includes('youtube')) {
+                console.log('🎥 Starting YouTube video generation and upload...');
+                setNotification('🎥 Generating YouTube video... This may take a moment.');
+                
+                // Call the social auto-post API
+                const socialRes = await fetch('/api/social/auto-post', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ 
+                    prompt: postPrompt,
+                    options: {
+                      tone: 'professional',
+                      language: 'English',
+                      youtubeDurationSeconds: 60 // 1 minute video
+                    }
+                  }),
+                });
+                
+                const socialData = await socialRes.json();
+                console.log('📱 Social post result:', socialData);
+                
+                if (socialData.youtube?.status === 'success') {
+                  const videoId = socialData.youtube.postId;
+                  console.log('✅ YouTube video uploaded successfully:', videoId);
+                  setNotification(`✅ YouTube video uploaded! ID: ${videoId}`);
+                  
+                  // Open the video in a new tab if we have a video ID
+                  if (videoId && !videoId.startsWith('pexels_')) {
+                    window.open(`https://www.youtube.com/watch?v=${videoId}`, '_blank');
+                  }
+                } else if (socialData.youtube?.error) {
+                  console.error('❌ YouTube upload error:', socialData.youtube.error);
+                  setNotification(`⚠️ ${socialData.youtube.error}`);
+                } else {
+                  console.log('⚠️ YouTube post status:', socialData.youtube);
+                  setNotification('⚠️ Video generated. Check YouTube authorization.');
+                }
+                
+                setTimeout(() => setNotification(''), 6000);
+              } else {
+                // For other platforms, use the auto-post API
+                const socialRes = await fetch('/api/social/auto-post', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ 
+                    prompt: postPrompt,
+                    options: { tone: 'professional' }
+                  }),
+                });
+                
+                const socialData = await socialRes.json();
+                console.log('📱 Social post result:', socialData);
+                setNotification('✅ Social content generated!');
+                setTimeout(() => setNotification(''), 4000);
+              }
+            } else {
+              console.error('❌ Could not parse social post details');
+              setNotification('❌ Could not understand social post request');
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (socialError) {
+            console.error('❌ Social post error:', socialError);
+            setNotification('❌ Social post failed');
             setTimeout(() => setNotification(''), 4000);
           }
         }
@@ -321,6 +846,207 @@ export default function Home() {
             setTimeout(() => setNotification(''), 4000);
           }
         }
+
+        // Handle Calendar ADD commands
+        if (fullResponse.includes('CALENDAR_ADD:')) {
+          console.log('📅 Adding calendar event:', fullResponse);
+          try {
+            const summaryMatch = fullResponse.match(/summary:"([^"]+)"/);
+            const startTimeMatch = fullResponse.match(/startTime:"([^"]+)"/);
+            const durationMatch = fullResponse.match(/duration:"([^"]+)"/);
+
+            if (summaryMatch && startTimeMatch) {
+              const summary = summaryMatch[1];
+              const startTime = startTimeMatch[1];
+              const duration = durationMatch ? parseInt(durationMatch[1]) : 60;
+
+              const calendarRes = await fetch('/api/calendar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'add',
+                  summary,
+                  startTime,
+                  duration
+                }),
+              });
+
+              const calendarData = await calendarRes.json();
+              if (calendarData.success) {
+                console.log('✅ Calendar event added:', calendarData.message);
+                setNotification(`📅 ${calendarData.message}`);
+                setTimeout(() => setNotification(''), 4000);
+              } else {
+                console.error('❌ Failed to add calendar event:', calendarData.error || calendarData.message);
+                if (calendarData.authUrl) {
+                  setNotification('📅 Please connect your Google Calendar first');
+                } else {
+                  setNotification(`❌ ${calendarData.error || calendarData.message}`);
+                }
+                setTimeout(() => setNotification(''), 4000);
+              }
+            }
+          } catch (calendarError) {
+            console.error('❌ Calendar API error:', calendarError);
+            setNotification('❌ Calendar action failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle Calendar LIST commands
+        if (fullResponse.includes('CALENDAR_LIST:')) {
+          console.log('📅 Listing calendar events:', fullResponse);
+          try {
+            const maxResultsMatch = fullResponse.match(/maxResults:"([^"]+)"/);
+            const maxResults = maxResultsMatch ? parseInt(maxResultsMatch[1]) : 10;
+
+            const calendarRes = await fetch(`/api/calendar?action=list&maxResults=${maxResults}`);
+            const calendarData = await calendarRes.json();
+            
+            if (calendarData.success) {
+              console.log('✅ Calendar events listed:', calendarData.message);
+              setNotification(`📅 ${calendarData.events?.length || 0} upcoming events`);
+              setTimeout(() => setNotification(''), 4000);
+            } else {
+              console.error('❌ Failed to list calendar events:', calendarData.error);
+              setNotification(`❌ ${calendarData.error || calendarData.message}`);
+              setTimeout(() => setNotification(''), 4000);
+            }
+          } catch (calendarError) {
+            console.error('❌ Calendar API error:', calendarError);
+            setNotification('❌ Calendar action failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle Calendar DELETE commands
+        if (fullResponse.includes('CALENDAR_DELETE:')) {
+          console.log('📅 Deleting calendar event:', fullResponse);
+          try {
+            const summaryMatch = fullResponse.match(/summary:"([^"]+)"/);
+            const dateMatch = fullResponse.match(/date:"([^"]+)"/);
+
+            if (summaryMatch) {
+              const calendarRes = await fetch('/api/calendar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'delete',
+                  summary: summaryMatch[1],
+                  date: dateMatch ? dateMatch[1] : undefined
+                }),
+              });
+
+              const calendarData = await calendarRes.json();
+              if (calendarData.success) {
+                console.log('✅ Calendar event deleted:', calendarData.message);
+                setNotification(`📅 ${calendarData.message}`);
+                setTimeout(() => setNotification(''), 4000);
+              } else {
+                console.error('❌ Failed to delete calendar event:', calendarData.error);
+                setNotification(`❌ ${calendarData.error || calendarData.message}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            }
+          } catch (calendarError) {
+            console.error('❌ Calendar API error:', calendarError);
+            setNotification('❌ Calendar action failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle Calendar STATUS commands
+        if (fullResponse.includes('CALENDAR_STATUS:')) {
+          console.log('📅 Checking calendar status');
+          try {
+            const calendarRes = await fetch('/api/calendar?action=status');
+            const calendarData = await calendarRes.json();
+            
+            if (calendarData.authenticated) {
+              console.log('✅ Calendar is connected');
+              setNotification('📅 Google Calendar is connected');
+            } else {
+              console.log('⚠️ Calendar not connected');
+              setNotification('📅 Calendar not connected. Visit /api/calendar/auth to connect');
+            }
+            setTimeout(() => setNotification(''), 4000);
+          } catch (calendarError) {
+            console.error('❌ Calendar API error:', calendarError);
+            setNotification('❌ Calendar status check failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle Calendar CLEAR commands (clear all events for a date)
+        if (fullResponse.includes('CALENDAR_CLEAR:')) {
+          console.log('📅 Clearing calendar events:', fullResponse);
+          try {
+            const dateMatch = fullResponse.match(/date:"([^"]+)"/);
+
+            if (dateMatch) {
+              const calendarRes = await fetch('/api/calendar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'clear',
+                  date: dateMatch[1]
+                }),
+              });
+
+              const calendarData = await calendarRes.json();
+              if (calendarData.success) {
+                console.log('✅ Calendar cleared:', calendarData.message);
+                setNotification(`📅 ${calendarData.message}`);
+                setTimeout(() => setNotification(''), 4000);
+              } else {
+                console.error('❌ Failed to clear calendar:', calendarData.error);
+                setNotification(`❌ ${calendarData.error || calendarData.message}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            }
+          } catch (calendarError) {
+            console.error('❌ Calendar API error:', calendarError);
+            setNotification('❌ Calendar clear failed');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
+
+        // Handle Universal Launcher OPEN_TARGET commands
+        if (fullResponse.includes('OPEN_TARGET:')) {
+          console.log('🚀 Opening target:', fullResponse);
+          try {
+            const targetMatch = fullResponse.match(/target:"([^"]+)"/);
+
+            if (targetMatch) {
+              const target = targetMatch[1];
+              
+              const launcherRes = await fetch('/api/launcher', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  action: 'launch',
+                  command: `open ${target}`
+                }),
+              });
+
+              const launcherData = await launcherRes.json();
+              if (launcherData.success) {
+                console.log('✅ Launched:', launcherData.message);
+                const emoji = launcherData.type === 'website' ? '🌐' : launcherData.type === 'application' ? '📱' : '🔍';
+                setNotification(`${emoji} ${launcherData.message}`);
+                setTimeout(() => setNotification(''), 3000);
+              } else {
+                console.error('❌ Launch failed:', launcherData.message);
+                setNotification(`❌ ${launcherData.message}`);
+                setTimeout(() => setNotification(''), 4000);
+              }
+            }
+          } catch (launcherError) {
+            console.error('❌ Launcher API error:', launcherError);
+            setNotification('❌ Failed to open');
+            setTimeout(() => setNotification(''), 4000);
+          }
+        }
       }
     } catch (error) {
       console.error('Error:', error);
@@ -335,13 +1061,100 @@ export default function Home() {
     }
   }, [conversationHistory, speak, resetTranscript]);
 
+  // State for WhatsApp reply mode
+  const [awaitingReply, setAwaitingReply] = useState<{ name: string; number: string } | null>(null);
+
   // Detect when listening stops
   useEffect(() => {
     if (previousListeningRef.current === true && isListening === false) {
       console.log('🛑 Listening STOPPED. Transcript:', transcript);
       
-      setTimeout(() => {
+      setTimeout(async () => {
         if (transcript.trim()) {
+          const trimmedTranscript = transcript.trim().toLowerCase();
+          
+          // Check if we're awaiting a reply
+          if (awaitingReply) {
+            if (trimmedTranscript.includes('no') || trimmedTranscript === 'no' || trimmedTranscript.includes('cancel')) {
+              // User doesn't want to reply
+              console.log('❌ User declined to reply');
+              setAwaitingReply(null);
+              setResponse('Okay, no reply sent.');
+              speak('Okay, no reply sent.');
+              resetTranscript();
+              return;
+            } else if (trimmedTranscript.includes('yes') || trimmedTranscript.startsWith('reply') || trimmedTranscript.startsWith('send')) {
+              // User wants to reply - extract the message
+              let replyMessage = trimmedTranscript;
+              
+              // Remove common prefixes
+              replyMessage = replyMessage
+                .replace(/^yes\s*/i, '')
+                .replace(/^reply\s*/i, '')
+                .replace(/^send\s*/i, '')
+                .replace(/^say\s*/i, '')
+                .replace(/^tell\s*(them|her|him)?\s*/i, '')
+                .trim();
+              
+              if (replyMessage) {
+                console.log(`📤 Sending reply to ${awaitingReply.name}: ${replyMessage}`);
+                try {
+                  const res = await fetch('/api/whatsapp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'reply', message: replyMessage }),
+                  });
+                  const data = await res.json();
+                  if (data.success) {
+                    setNotification(`✅ Reply sent to ${awaitingReply.name}`);
+                    setResponse(`Reply sent to ${awaitingReply.name}: "${replyMessage}"`);
+                    speak(`Reply sent to ${awaitingReply.name}`);
+                  } else {
+                    setNotification(`❌ ${data.error}`);
+                    speak(`Failed to send reply: ${data.error}`);
+                  }
+                } catch (error) {
+                  speak('Failed to send reply');
+                }
+                setAwaitingReply(null);
+                resetTranscript();
+                return;
+              } else {
+                // User said yes but no message
+                speak('What would you like to say?');
+                setTimeout(() => {
+                  resetTranscript();
+                  startListening();
+                }, 1500);
+                return;
+              }
+            } else {
+              // Treat the entire transcript as the reply message
+              console.log(`📤 Sending reply to ${awaitingReply.name}: ${transcript.trim()}`);
+              try {
+                const res = await fetch('/api/whatsapp', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'reply', message: transcript.trim() }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                  setNotification(`✅ Reply sent to ${awaitingReply.name}`);
+                  setResponse(`Reply sent to ${awaitingReply.name}`);
+                  speak(`Reply sent to ${awaitingReply.name}`);
+                } else {
+                  speak(`Failed to send reply: ${data.error}`);
+                }
+              } catch (error) {
+                speak('Failed to send reply');
+              }
+              setAwaitingReply(null);
+              resetTranscript();
+              return;
+            }
+          }
+          
+          // Normal message flow
           console.log('📤 Sending message:', transcript);
           sendMessage(transcript);
         } else {
@@ -355,14 +1168,64 @@ export default function Home() {
     }
     
     previousListeningRef.current = isListening;
-  }, [isListening, transcript, sendMessage]);
+  }, [isListening, transcript, sendMessage, awaitingReply, speak, resetTranscript, startListening]);
+
+  // WhatsApp message notification polling
+  useEffect(() => {
+    const pollNotifications = async () => {
+      try {
+        const res = await fetch('/api/whatsapp?type=notifications');
+        const data = await res.json();
+        
+        if (data.success && data.notifications && data.notifications.length > 0) {
+          for (const notif of data.notifications) {
+            // Filter out invalid notifications
+            if (!notif.from || !notif.message || notif.from === 'Unknown' || notif.message.trim() === '') {
+              continue;
+            }
+
+            // Show notification and speak it
+            const notificationText = `New WhatsApp message from ${notif.from}. They said: ${notif.message}`;
+            console.log('📱 WhatsApp notification:', notificationText);
+            setNotification(`📱 ${notif.from}: ${notif.message}`);
+            speak(notificationText);
+            
+            // Ask if user wants to reply and auto-start listening
+            if (data.notifications.length === 1) {
+              // Store sender info for reply
+              setAwaitingReply({ name: notif.from, number: notif.fromNumber });
+              
+              setTimeout(() => {
+                const replyPrompt = `Would you like to reply to ${notif.from}?`;
+                setResponse(replyPrompt);
+                speak(replyPrompt);
+                
+                // Auto-start listening after asking
+                setTimeout(() => {
+                  resetTranscript();
+                  startListening();
+                }, 2500);
+              }, 4000);
+            }
+          }
+          setTimeout(() => setNotification(''), 10000);
+        }
+      } catch (error) {
+        // Silently ignore polling errors
+      }
+    };
+
+    // Poll every 3 seconds
+    const interval = setInterval(pollNotifications, 3000);
+    return () => clearInterval(interval);
+  }, [speak, resetTranscript, startListening]);
 
   return (
     <main className="min-h-screen w-full bg-black flex flex-col items-center justify-between p-8 relative overflow-hidden">
       
       {/* Top Bar - Brand + Settings */}
       <div className="w-full flex justify-between items-center pt-8 mb-16">
-        {/* Spacer for alignment */}
+        {/* Left spacer for alignment */}
         <div className="w-12" />
 
         <motion.div 
@@ -414,8 +1277,8 @@ export default function Home() {
         <div className="w-12" />
       </div>
 
-      {/* Center - Voice Orb with Solar System Background */}
-      <SolarSystem showRings={true}>
+      {/* Center - Voice Orb */}
+      <div className="flex items-center justify-center">
         <VoiceOrb
           isListening={isListening}
           isProcessing={isProcessing || isSpeaking}
@@ -423,7 +1286,7 @@ export default function Home() {
           voiceLevel={voiceLevel}
           onOrbClick={handleOrbClick}
         />
-      </SolarSystem>
+      </div>
 
       {/* Bottom Section - User Request + AI Response */}
       <div className="w-full flex flex-col items-center gap-12 pb-8">
@@ -467,15 +1330,21 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Notification Toast */}
+      {/* Notification Toast - Bottom Right */}
       <AnimatePresence>
         {notification && (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
+            exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.3 }}
-            className="fixed bottom-8 right-8 bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg backdrop-blur-sm"
+            style={{
+              position: 'fixed',
+              bottom: '2rem',
+              right: '2rem',
+              zIndex: 9999,
+            }}
+            className="bg-white/10 border border-white/20 text-white px-4 py-3 rounded-lg backdrop-blur-sm"
           >
             {notification}
           </motion.div>
