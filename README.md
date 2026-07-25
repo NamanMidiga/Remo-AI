@@ -1,156 +1,148 @@
 # Remo AI - Voice-First AI Assistant
 
-A hyper-efficient, voice-activated AI assistant built with Next.js, featuring real-time voice recognition, multilingual support, and seamless integrations with Spotify, YouTube, Gmail, and weather services.
+Remo AI is a voice-first assistant built with Next.js. It combines real-time speech input, multilingual translation, music and video automations, social messaging integrations, and deployment tooling in one app.
 
-## Features
+## What changed
 
-### 🎤 Voice-First Interface
-- Real-time voice recognition and synthesis
-- Voice-reactive animated orb with audio visualization
-- Smooth command handling with continuous listening
+This repository now keeps its documentation in one place: this README. All other top-level Markdown files were merged into this file and removed from the repo.
 
-### 🌐 Multilingual Support
-- **Supported Languages**: English 🇬🇧, Hindi 🇮🇳, Telugu 🇹🇪, Tamil 🇱🇰
-- Automatic language detection
-- Real-time translation between all supported languages
-- Language preference selector in the UI
+## Core Features
 
-### 🎵 Spotify Integration
-- Search and play songs directly through voice commands
-- Music recommendations based on mood and genre
-- One-click playback from your voice request
+- Voice-first interaction with continuous listening and voice feedback
+- Multilingual support with automatic language detection
+- Translation across supported languages
+- Spotify search and playback from voice commands
+- YouTube search, OAuth setup, and upload workflows
+- Gmail-based email generation and sending
+- Weather lookup with no paid weather key required
+- Calendar setup and verification notes
+- WhatsApp automation with Baileys
+- Instagram and LinkedIn setup guidance
+- Video generation workflows, including free video support and Pexels-backed assets
+- Render deployment and production readiness notes
+- Security audit and verification guidance
 
-### 📺 YouTube Integration
-- Search and auto-play YouTube videos
-- Direct opening with autoplay parameter
-- Voice-controlled video search
-
-### 📧 Email Generation
-- Generate and send emails via Gmail
-- Voice-controlled email composition
-- Automatic formatting and delivery
-
-### 🌤️ Weather Information
-- Real-time weather updates for any location
-- No API key required (uses Open-Meteo API)
-- Temperature, condition, humidity, and wind information
-
-### 🎨 Beautiful UI
-- Sleek dark theme with gradient elements
-- Animated solar system background with orbiting bodies
-- Voice-level reactive orb with glow effects
-- Smooth animations and transitions
-
-## Getting Started
+## Setup
 
 ### Prerequisites
-- Node.js 18+ and npm
-- .env.local file with API credentials
 
-### Installation
+- Node.js 18+ and npm
+- A `.env.local` file with the credentials for the integrations you want to use
+
+### Install
 
 ```bash
-# Clone the repository
 git clone <repo-url>
 cd remo-ai
-
-# Install dependencies
 npm install
-
-# Set up environment variables
 cp .env.example .env.local
-# Edit .env.local with your credentials
 ```
 
-### Environment Variables
-```env
-# Groq API (for AI chat)
-GROQ_API_KEY=your_groq_api_key
-
-# Spotify Integration
-SPOTIFY_CLIENT_ID=your_spotify_client_id
-SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
-SPOTIFY_REFRESH_TOKEN=your_spotify_refresh_token
-
-# Gmail Integration
-GMAIL_USER=your_gmail@gmail.com
-GMAIL_APP_PASSWORD=your_app_specific_password
-```
-
-### Running the Application
+### Run
 
 ```bash
-# Development server
 npm run dev
-
-# Production build
 npm run build
 npm run start
-
-# TypeScript checking
 npm run type-check
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the application.
+Open `http://localhost:3000` after starting the dev server.
+
+## Environment Variables
+
+Use the variables needed by the integrations you enable. The project documentation previously scattered these across multiple files; the common ones are:
+
+```env
+GROQ_API_KEY=your_groq_api_key
+SPOTIFY_CLIENT_ID=your_spotify_client_id
+SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
+SPOTIFY_REFRESH_TOKEN=your_spotify_refresh_token
+GMAIL_USER=your_gmail@gmail.com
+GMAIL_APP_PASSWORD=your_app_specific_password
+PEXELS_API_KEY=your_pexels_api_key
+```
 
 ## Architecture
 
-### Frontend Components
-- **VoiceOrb**: Central interactive orb for voice input
-- **SolarSystem**: Animated background with orbiting bodies
-- **LanguageSelector**: Language preference dropdown
-- **CommandBar**: Command input and display
+### Frontend
+
+- Voice orb for live voice input and feedback
+- Animated background and UI motion
+- Language selector and command display
 
 ### Backend APIs
-- `/api/chat` - Main AI chat endpoint with Groq integration
-- `/api/translate` - Multi-language translation (MyMemory API)
-- `/api/email` - Gmail email sending
-- `/api/weather` - Weather information (Open-Meteo)
-- `/api/youtube` - YouTube video search and linking
-- `/api/chat/spotify` - Spotify music playback
 
-### Hooks
-- `useVoiceRecognition` - Web Speech API integration
-- `useVoiceLevel` - Real-time audio level detection
-- `useVoiceSynthesis` - Text-to-speech synthesis
-- `useWakeWord` - Wake word detection (optional)
+- `/api/chat` for the main assistant flow
+- `/api/translate` for multilingual translation
+- `/api/email` for Gmail-based email sending
+- `/api/weather` for weather lookup
+- `/api/youtube` for YouTube search and linking
+- `/api/chat/spotify` for Spotify playback
 
-## How to Use
+### Voice Hooks
 
-1. **Click the Voice Orb** to start listening
-2. **Speak Your Command** naturally
-3. **Select Your Language** using the top-right selector
-4. **Get Instant Results** with voice feedback and visual notifications
+- `useVoiceRecognition` for speech capture
+- `useVoiceLevel` for audio level detection
+- `useVoiceSynthesis` for text-to-speech
+- `useWakeWord` for optional wake word detection
 
-### Example Commands
-- "Play Bohemian Rhapsody by Queen"
-- "What's the weather in London?"
-- "Generate an email to john@example.com about the meeting"
-- "Translate 'hello world' from English to Hindi"
-- "Search for Machine Learning tutorials on YouTube"
+## Feature Notes
 
-## Documentation
+### Voice and Speech
 
-For detailed documentation on specific features:
-- [Multilingual Support Guide](./MULTILINGUAL_GUIDE.md)
-- [Calendar Integration Guide](./CALENDAR_GUIDE.md)
+The voice stack covers recognition, synthesis, tap-to-speak behavior, male voice switching, command shortcuts, and clap detection. The app is designed to start from a voice orb and keep the interaction lightweight.
+
+### Multilingual and Translation
+
+Supported languages include English, Hindi, Telugu, and Tamil. The assistant supports automatic language detection, translation between supported languages, and a language selector in the UI.
+
+### Calendar
+
+Calendar setup and test notes were consolidated here as well. Follow the app's calendar flow in the UI and verify access, timezone handling, and event creation in your connected account.
+
+### Spotify
+
+Spotify support covers search, playback, and track matching fixes. Verify the refresh token, connected device, and account permissions if playback fails.
+
+### YouTube
+
+YouTube docs were merged into this README, including OAuth setup, full integration, and upload quick-start guidance. The flow supports video search, linking, and upload-oriented setup steps.
+
+### Video Generation
+
+Video generation documentation now lives here too, including free video generation, video API integration, Pexels configuration, and test results.
+
+### Social Automation
+
+WhatsApp, Instagram, LinkedIn, and connected account setup notes were combined into this file. WhatsApp uses Baileys, and the social docs also cover account linking, developer-role issues, and Instagram Graph API setup.
+
+### Deployment and Readiness
+
+Deployment notes for localhost, Render, verification, and production readiness are now included here. Security audit guidance was also kept in the consolidated documentation set.
+
+## Troubleshooting
+
+- Microphone problems usually mean browser permission, HTTPS, or device access issues
+- Spotify problems usually mean a bad refresh token, missing device, or account permission issue
+- Translation problems usually mean invalid language codes or connectivity issues
+- Deployment issues usually mean missing environment variables or a failed build
 
 ## Technologies Used
 
-- **Frontend**: Next.js 16, React 18, TypeScript, Tailwind CSS, Framer Motion
-- **Backend**: Node.js, Next.js API Routes
-- **AI**: Groq API (llama-3.3-70b-versatile)
-- **APIs**: 
-  - MyMemory Translation API
-  - Open-Meteo Weather API
-  - Spotify Web API
-  - YouTube API
-  - Gmail API (via nodemailer)
-- **Audio**: Web Speech API, Web Audio API
+- Next.js, React, TypeScript, Tailwind CSS, and Framer Motion
+- Next.js API routes on the backend
+- Groq for AI chat
+- MyMemory for translation
+- Open-Meteo for weather
+- Spotify Web API
+- YouTube API and OAuth flow
+- Gmail sending via nodemailer
+- Web Speech API and Web Audio API
 
 ## Project Structure
 
-```
+```text
 app/
 ├── api/
 │   ├── chat/
@@ -170,40 +162,27 @@ app/
 └── globals.css
 ```
 
-## Performance & Optimization
+## Documentation Archive
 
-- Optimized images and assets
-- Code splitting with dynamic imports
-- CSS-based animations for smooth performance
-- Efficient API caching and error handling
-- Voice processing with Web Audio API
+The following files were merged into this README and removed from the repository:
 
-## Troubleshooting
-
-### Microphone Not Working
-- Check browser permissions for microphone access
-- Ensure you're using HTTPS (or localhost)
-- Try a different browser if the issue persists
-
-### Spotify Integration Issues
-- Verify Spotify credentials are correct in .env.local
-- Ensure your Spotify account has an active device
-- Check that the refresh token hasn't expired
-
-### Translation Errors
-- Verify internet connection
-- Check if the language codes are valid (en, hi, te, ta)
-- Try a different language pair
+| Area | Former Markdown files |
+| --- | --- |
+| Onboarding and status | ACTION_REQUIRED.md, ALL_COMPLETE.md, COMPLETION_CHECKLIST.md, CURRENT_STATUS.md, FINAL_REPORT.md, FINAL_SUMMARY.md, FIXES_COMPLETED.md, IMPLEMENTATION_PLAN.md, INTEGRATION_COMPLETE.md, ISSUE_FIXED.md, QUICK_REFERENCE.md, QUICK_START.md, QUICK_START_NOW.md, READY_NOW.md, README_COMPLETE.md, README_FINAL.md, README_SETUP.md, SCREENSHOT.md, START_HERE.md, START_HERE_LOCALHOST.md, SETUP_COMPLETE_GUIDE.md, SETUP_GUIDE_FOR_USER.md, TEST_NOW.md, USER_ACTION_REQUIRED.md |
+| Voice and speech | CLAP_DETECTION_GUIDE.md, CLAP_DETECTION_READY.md, SPEECH_INTEGRATION_DONE.md, SPEECH_QUICK_START.md, SPEECH_RECOGNITION_GUIDE.md, SPEECH_RECOGNITION_IMPLEMENTATION.md, TAP_TO_SPEAK_FIX.md, VOICE_CHANGE_MALE.md, VOICE_COMMANDS_QUICK_REF.md |
+| Multilingual and translation | CHANGELOG_MULTILINGUAL.md, LANGUAGE_AUTO_DETECT.md, MULTILINGUAL_COMPLETE.md, MULTILINGUAL_GUIDE.md, MULTILINGUAL_IMPLEMENTATION.md, TRANSLATION_FIXED.md |
+| Calendar and productivity | CALENDAR_GUIDE.md, CALENDAR_TEST_RESULTS.md |
+| Spotify and music | SPOTIFY_FIX.md, SPOTIFY_FIXED_VERIFIED.md |
+| YouTube | YOUTUBE_SETUP.md, YOUTUBE_OAUTH_SETUP.md, YOUTUBE_OAUTH_COMPLETE.md, YOUTUBE_INTEGRATION_COMPLETE.md, YOUTUBE_UPLOAD_QUICK_START.md, YOUR_YOUTUBE_VIDEO.md |
+| Video generation | COMPLETE_FREE_VIDEO_SETUP.md, FREE_VIDEO_GENERATION.md, PEXELS_API_CONFIGURED.md, QUICK_START_FREE_VIDEOS.md, QUICK_START_VIDEO_API.md, SETUP_COMPLETE_VIDEO_API.md, TEST_RESULTS_ML_VIDEO.md, VIDEO_API_INTEGRATION.md, VIDEO_GENERATION_COMPLETE.md |
+| Social automation and connected accounts | ACCOUNT_CONNECTIONS.md, FIX_DEVELOPER_ROLE.md, INSTAGRAM_FIX_GUIDE.md, INSTAGRAM_GRAPH_API_SETUP.md, LINKEDIN_SETUP.md, SOCIAL_MEDIA_COMPLETE.md, SOCIAL_MEDIA_FEATURE.md, SOCIAL_MEDIA_SETUP.md, SOCIAL_QUICK_START.md, WHATSAPP_CALLING_GUIDE.md, WHATSAPP_FEATURE_DEVELOPMENT.md, WHATSAPP_INSTAGRAM_SETUP.md, WHATSAPP_READY.md, WHATSAPP_TEST_SUCCESS.md |
+| Deployment, hosting, and security | DEPLOY_NOW.md, DEPLOY_SUMMARY.md, DEPLOYMENT_COMPLETE.md, DEPLOYMENT_FLOWCHART.md, DEPLOYMENT_STEPS.md, DEPLOYMENT_VERIFICATION.md, FINAL_DEPLOYMENT_GUIDE.md, LOCALHOST_READY.md, RENDER_DEPLOYMENT.md, RENDER_READY.md, SECURITY_AUDIT.md |
 
 ## License
 
-MIT License - Feel free to use this project for personal or commercial purposes.
+MIT License.
 
 ## Support
 
-For issues, questions, or suggestions, please open an issue in the repository.
-
----
-
-Built with ❤️ for voice-first AI interactions
+Open an issue in the repository if you need follow-up changes or want this README reorganized further.
 
