@@ -32,7 +32,8 @@ function normalizeEmailAddress(email: string): string {
 
 export async function POST(request: NextRequest) {
   try {
-    let { recipient, subject, body } = await request.json();
+    const { recipient: rawRecipient, subject, body } = await request.json();
+    let recipient = rawRecipient;
 
     // Validate required fields
     if (!recipient || !subject || !body) {

@@ -1,11 +1,11 @@
 // YouTube OAuth handler for managing authentication and uploads
 import { google } from 'googleapis';
-import { OAuth2Client } from 'google-auth-library';
+import { OAuth2Client, Credentials } from 'google-auth-library';
 import fs from 'fs';
 import path from 'path';
 
 // Store tokens in memory and file for persistence
-const tokenStore = new Map<string, any>();
+const tokenStore = new Map<string, Credentials>();
 const TOKEN_FILE = path.join(process.cwd(), '.youtube_token.json');
 
 // Load token from file on startup
@@ -55,7 +55,7 @@ export function getAuthorizationUrl(): string {
 /**
  * Exchange authorization code for access token
  */
-export async function getAccessToken(code: string): Promise<any> {
+export async function getAccessToken(code: string): Promise<Credentials> {
   const oauth2Client = createOAuth2Client();
 
   try {
@@ -87,7 +87,7 @@ export async function getAccessToken(code: string): Promise<any> {
 /**
  * Get stored access token
  */
-export function getStoredAccessToken(): any {
+export function getStoredAccessToken(): Credentials | undefined {
   const token = tokenStore.get('youtube_token');
   if (!token) {
     console.warn('⚠️ No YouTube OAuth token stored. User needs to authorize first.');
@@ -143,7 +143,7 @@ export async function uploadVideoToYouTube(
           },
         },
         media: {
-          body: require('fs').createReadStream(videoFilePath),
+          body: fs.createReadStream(videoFilePath),
         },
       },
       {

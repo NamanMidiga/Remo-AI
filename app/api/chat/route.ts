@@ -34,6 +34,7 @@ function getDateContext() {
     nextWeek: nextWeekStr,
     todayName,
     tomorrowName,
+    currentYear: today.getFullYear(),
     nextDates,
   };
 }
@@ -83,7 +84,7 @@ CURRENT DATE AND TIME CONTEXT:
 - Next Friday: ${dateContext.nextDates.Friday}
 - Next Saturday: ${dateContext.nextDates.Saturday}
 - Next Sunday: ${dateContext.nextDates.Sunday}
-- Current year: 2025 (NEVER use 2024 or any other year)
+- Current year: ${dateContext.currentYear}
 
 Your capabilities:
 - Answer questions concisely (1-2 sentences max)
@@ -272,7 +273,7 @@ Behavior:
 - Be conversational but concise
 - Use friendly and helpful tone
 - Always include the full date in confirmations when relevant
-- Double-check all dates are in 2026
+- Double-check all dates are in ${dateContext.currentYear}
 - Never ask "How can I help?" - just respond to what the user said
 - Professional but friendly tone
 - CRITICAL: ALWAYS respond in the user's spoken language - auto-detect and match their language

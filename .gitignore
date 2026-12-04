@@ -32,12 +32,15 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # YouTube OAuth token (sensitive - do not commit)
 .youtube_token.json
 
-# local auth/session caches (sensitive - do not commit)
-.data/google-calendar-tokens.json
+# local auth/session caches & generated runtime data (sensitive/large - do not commit)
+.data/
+data/
+public/videos/
 .whatsapp-session/
 .wwebjs_auth/
 .wwebjs_cache/

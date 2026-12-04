@@ -1,27 +1,29 @@
 // Background music module - FREE royalty-free music for videos
 import fs from 'fs';
-import path from 'path';
 import https from 'https';
 
 /**
- * Get royalty-free background music from Pixabay Audio (completely FREE)
- * No API key needed, completely legal for YouTube
+ * Get royalty-free background music from Pixabay Audio (requires PIXABAY_API_KEY)
  */
 async function downloadMusicFromPixabay(genre: string, outputPath: string): Promise<boolean> {
+  const apiKey = process.env.PIXABAY_API_KEY;
+  if (!apiKey) {
+    return false;
+  }
+
   return new Promise((resolve) => {
     try {
       console.log('🎵 Downloading royalty-free music from Pixabay...');
       
-      // Pixabay Audio API (free, no auth needed)
       const searchQuery = encodeURIComponent(genre || 'background');
-      const url = `https://pixabay.com/api/videos/?key=45169596&q=${searchQuery}&min_width=640&safesearch=true&order=popular&per_page=1`;
+      const url = `https://pixabay.com/api/videos/?key=${encodeURIComponent(apiKey)}&q=${searchQuery}&min_width=640&safesearch=true&order=popular&per_page=1`;
       
       https.get(url, (response) => {
         let data = '';
         response.on('data', (chunk) => { data += chunk; });
         response.on('end', () => {
           try {
-            const result = JSON.parse(data) as any;
+            const result = JSON.parse(data) as { hits?: Array<{ videos?: { small?: { url?: string } } }> };
             const video = result.hits?.[0];
             
             if (!video?.videos?.small?.url) {

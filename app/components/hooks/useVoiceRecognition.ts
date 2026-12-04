@@ -44,7 +44,11 @@ export function useVoiceRecognition(): UseVoiceRecognitionReturn {
   const [interimTranscript, setInterimTranscript] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    return w.SpeechRecognition || w.webkitSpeechRecognition ? null : 'Speech recognition not supported';
+  });
 
   const recognitionRef = useRef<SpeechRecognitionType | null>(null);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -59,7 +63,6 @@ export function useVoiceRecognition(): UseVoiceRecognitionReturn {
         .webkitSpeechRecognition;
 
     if (!SpeechAPI) {
-      setError('Speech recognition not supported');
       return;
     }
 

@@ -17,7 +17,7 @@ import {
   registerContacts,
   updateContact,
   deleteContact,
-} from '@/lib/baileys-whatsapp-v2';
+} from '@/lib/whatsapp-client';
 
 // Store for pending message notifications (polled by frontend)
 const pendingNotifications: Array<{

@@ -12,9 +12,12 @@
 
 import makeWASocket, {
   DisconnectReason,
-  useMultiFileAuthState,
+  useMultiFileAuthState as loadMultiFileAuthState,
   WASocket,
   ConnectionState,
+  Contact as BaileysContact,
+  Chat as BaileysChat,
+  WAMessage,
 } from '@whiskeysockets/baileys';
 import { Boom } from '@hapi/boom';
 import P from 'pino';
@@ -191,7 +194,7 @@ class WhatsAppClient {
   private async connect(): Promise<void> {
     console.log('🔄 Initializing WhatsApp connection...');
     
-    const { state, saveCreds } = await useMultiFileAuthState(this.sessionDir);
+    const { state, saveCreds } = await loadMultiFileAuthState(this.sessionDir);
     
     // Close existing socket
     if (this.socket) {
@@ -327,7 +330,7 @@ class WhatsAppClient {
     }, delay);
   }
   
-  private handleContactsUpdate(contacts: any[]): void {
+  private handleContactsUpdate(contacts: Partial<BaileysContact>[]): void {
     for (const contact of contacts) {
       if (contact.id?.endsWith('@s.whatsapp.net')) {
         const name = contact.name || contact.notify || contact.verifiedName || '';
@@ -340,10 +343,10 @@ class WhatsAppClient {
     this.saveContacts();
   }
   
-  private handleChatsUpdate(chats: any[]): void {
+  private handleChatsUpdate(chats: Partial<BaileysChat>[]): void {
     for (const chat of chats) {
       if (chat.id?.endsWith('@s.whatsapp.net')) {
-        const name = chat.name || chat.notify || '';
+        const name = chat.name || (chat as { notify?: string }).notify || '';
         if (name) {
           const number = chat.id.replace('@s.whatsapp.net', '');
           this.contacts.set(chat.id, { name, number, jid: chat.id });
@@ -353,7 +356,7 @@ class WhatsAppClient {
     this.saveContacts();
   }
   
-  private handleMessagesUpdate(messages: any[], type: string): void {
+  private handleMessagesUpdate(messages: WAMessage[], type: string): void {
     for (const msg of messages) {
       const jid = msg.key?.remoteJid;
       if (!jid || jid === 'status@broadcast') continue;

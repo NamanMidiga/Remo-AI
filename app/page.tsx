@@ -2,13 +2,11 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import VoiceOrb from './components/VoiceOrb';
-// import SolarSystem from './components/SolarSystem'; // Removed from UI
 import { useVoiceRecognition } from './components/hooks/useVoiceRecognition';
 import { useVoiceLevel } from './components/hooks/useVoiceLevel';
 import { useVoiceSynthesis } from './components/useVoiceSynthesis';
 import { useClapDetection } from './components/hooks/useClapDetection';
 import { motion, AnimatePresence } from 'framer-motion';
-import Link from 'next/link';
 
 export default function Home() {
   const {
@@ -42,7 +40,7 @@ export default function Home() {
   }, [isListening, isProcessing, resetTranscript, startListening]);
 
   // Clap detection - always on (no manual toggle needed)
-  const { isActive: isClapActive } = useClapDetection(handleClapDetected, isListening);
+  useClapDetection(handleClapDetected, isListening);
 
   const handleOrbClick = () => {
     if (isListening) {

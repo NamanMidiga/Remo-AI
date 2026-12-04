@@ -134,7 +134,7 @@ export default function CalendarClient() {
               <div className="bg-white/5 rounded-xl p-6">
                 <div className="text-3xl mb-3">🎯</div>
                 <h3 className="text-white font-semibold mb-2">Voice Commands</h3>
-                <p className="text-white/50 text-sm">Say "Schedule a meeting for tomorrow at 5pm" and it's done.</p>
+                <p className="text-white/50 text-sm">Say &quot;Schedule a meeting for tomorrow at 5pm&quot; and it&apos;s done.</p>
               </div>
               <div className="bg-white/5 rounded-xl p-6">
                 <div className="text-3xl mb-3">🤖</div>
@@ -164,7 +164,7 @@ export default function CalendarClient() {
                 <div className="p-12 text-center">
                   <div className="text-4xl mb-4">📭</div>
                   <p className="text-white/60">No upcoming events</p>
-                  <p className="text-white/40 text-sm mt-2">Try saying "Schedule a meeting for tomorrow at 3pm"</p>
+                  <p className="text-white/40 text-sm mt-2">Try saying &quot;Schedule a meeting for tomorrow at 3pm&quot;</p>
                 </div>
               ) : (
                 <div className="divide-y divide-white/5">
@@ -195,19 +195,19 @@ export default function CalendarClient() {
               <h3 className="text-white font-semibold mb-4">💡 Voice Commands</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-white/60 text-sm">
                 <div>
-                  <span className="text-white">"Schedule a meeting for tomorrow at 5pm"</span>
+                  <span className="text-white">&quot;Schedule a meeting for tomorrow at 5pm&quot;</span>
                   <p className="text-white/40 mt-1">Creates an event directly</p>
                 </div>
                 <div>
-                  <span className="text-white">"What's on my calendar?"</span>
+                  <span className="text-white">&quot;What&apos;s on my calendar?&quot;</span>
                   <p className="text-white/40 mt-1">Lists upcoming events</p>
                 </div>
                 <div>
-                  <span className="text-white">"Remove the meeting tomorrow"</span>
+                  <span className="text-white">&quot;Remove the meeting tomorrow&quot;</span>
                   <p className="text-white/40 mt-1">Deletes an event</p>
                 </div>
                 <div>
-                  <span className="text-white">"Send WhatsApp to John: let's meet at 6pm"</span>
+                  <span className="text-white">&quot;Send WhatsApp to John: let&apos;s meet at 6pm&quot;</span>
                   <p className="text-white/40 mt-1">Auto-adds meeting to calendar!</p>
                 </div>
               </div>

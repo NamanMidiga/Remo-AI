@@ -6,6 +6,7 @@ const LANGUAGE_MAP: { [key: string]: string } = {
   'hi': 'hi',
   'te': 'te',
   'ta': 'ta',
+  'gu': 'gu',
 };
 
 export async function POST(request: NextRequest) {

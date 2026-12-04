@@ -78,15 +78,18 @@ export async function sendInstagramDM(
     if (!userSearch) {
       // Try fuzzy search if exact match fails
       console.log(`🔍 Exact match not found, searching for similar usernames...`);
-      const searchResults = await instagramClient.user.search(cleanUsername);
-      const users = (searchResults as any).users || [];
+      const searchResults = await instagramClient.user.search(cleanUsername) as unknown as {
+        users?: Array<{ pk: string | number; username: string; full_name?: string }>;
+      };
+      const users = searchResults.users || [];
       
       if (users.length === 0) {
         return { success: false, error: `User @${cleanUsername} not found` };
       }
       
       // Use the first result
-      userSearch = users[0];
+      const foundUser = users[0];
+      userSearch = foundUser as typeof userSearch;
       console.log(`✅ Found user: @${userSearch.username} (${userSearch.full_name})`);
     }
 
@@ -97,13 +100,13 @@ export async function sendInstagramDM(
     const thread = instagramClient.entity.directThread([userId.toString()]);
     
     // Send message
-    const sentMessage = await thread.broadcastText(message);
+    const sentMessage = await thread.broadcastText(message) as unknown as { item_id?: string };
 
     console.log(`✅ Instagram DM sent successfully to @${userSearch.username}`);
 
     return {
       success: true,
-      messageId: (sentMessage as any).item_id || 'sent',
+      messageId: sentMessage?.item_id || 'sent',
       fullName,
     };
   } catch (error) {
@@ -139,7 +142,7 @@ export async function getInstagramInbox(): Promise<
       username: thread.users[0]?.username || 'Unknown',
       lastMessage: thread.last_permanent_item?.text || '',
       timestamp: parseInt(thread.last_activity_at) / 1000,
-      unreadCount: (thread as any).read_state || 0,
+      unreadCount: (thread as unknown as { read_state?: number }).read_state || 0,
     }));
   } catch (error) {
     console.error('❌ Failed to get Instagram inbox:', error);
@@ -158,10 +161,12 @@ export async function searchInstagramUsers(
   }
 
   try {
-    const results = await instagramClient.user.search(query);
-    const users = (results as any).users || [];
+    const results = await instagramClient.user.search(query) as unknown as {
+      users?: Array<{ pk: string | number; username: string; full_name?: string; profile_pic_url?: string }>;
+    };
+    const users = results.users || [];
 
-    return users.slice(0, 10).map((user: any) => ({
+    return users.slice(0, 10).map((user) => ({
       userId: user.pk.toString(),
       username: user.username,
       fullName: user.full_name || '',

@@ -44,14 +44,14 @@ cp .env.example .env.local
 npm run dev
 npm run build
 npm run start
-npm run type-check
+npm run lint
 ```
 
 Open `http://localhost:3000` after starting the dev server.
 
 ## Environment Variables
 
-Use the variables needed by the integrations you enable. The project documentation previously scattered these across multiple files; the common ones are:
+Use the variables needed by the integrations you enable (see `.env.example` for the full list):
 
 ```env
 GROQ_API_KEY=your_groq_api_key
@@ -67,25 +67,31 @@ PEXELS_API_KEY=your_pexels_api_key
 
 ### Frontend
 
-- Voice orb for live voice input and feedback
-- Animated background and UI motion
-- Language selector and command display
+- Voice orb (`VoiceOrb`) for live voice input and feedback
+- Calendar dashboard (`/calendar`) for Google Calendar connection and upcoming events
 
 ### Backend APIs
 
-- `/api/chat` for the main assistant flow
-- `/api/translate` for multilingual translation
+- `/api/chat` for the main Groq assistant flow and memory injection
+- `/api/memory` for long-term user memory storage and search
+- `/api/translate` for multilingual translation (MyMemory)
 - `/api/email` for Gmail-based email sending
-- `/api/weather` for weather lookup
-- `/api/youtube` for YouTube search and linking
-- `/api/chat/spotify` for Spotify playback
+- `/api/weather` for weather lookup (Open-Meteo)
+- `/api/youtube` (+ `/api/youtube/auth`, `/api/youtube/callback`) for YouTube playback and OAuth uploads
+- `/api/chat/spotify` (+ `/api/spotify/callback`) for Spotify search, recommendations, and playback
+- `/api/calendar` (+ `/api/calendar/auth`, `/api/calendar/callback`) for Google Calendar management
+- `/api/whatsapp` for WhatsApp messaging and contacts (Baileys)
+- `/api/instagram` for Instagram DMs
+- `/api/linkedin` (+ `/api/linkedin/auth`, `/api/linkedin/callback`) for LinkedIn post generation and publishing
+- `/api/social/auto-post` for multi-platform content generation and YouTube video generation/upload
+- `/api/launcher` for opening local apps and websites
 
 ### Voice Hooks
 
-- `useVoiceRecognition` for speech capture
-- `useVoiceLevel` for audio level detection
-- `useVoiceSynthesis` for text-to-speech
-- `useWakeWord` for optional wake word detection
+- `useVoiceRecognition` for Web Speech API capture
+- `useVoiceLevel` for real-time microphone audio level detection
+- `useVoiceSynthesis` for text-to-speech playback
+- `useClapDetection` for double-clap hands-free activation
 
 ## Feature Notes
 
@@ -145,18 +151,28 @@ Deployment notes for localhost, Render, verification, and production readiness a
 ```text
 app/
 ├── api/
+│   ├── calendar/
 │   ├── chat/
+│   │   └── spotify/
 │   ├── email/
-│   ├── weather/
-│   ├── youtube/
+│   ├── instagram/
+│   ├── launcher/
+│   ├── linkedin/
+│   ├── memory/
+│   ├── social/
 │   ├── spotify/
-│   └── translate/
+│   ├── translate/
+│   ├── weather/
+│   ├── whatsapp/
+│   └── youtube/
+├── calendar/
 ├── components/
 │   ├── VoiceOrb.tsx
-│   ├── SolarSystem.tsx
-│   ├── LanguageSelector.tsx
-│   ├── CommandBar.tsx
+│   ├── useVoiceSynthesis.ts
 │   └── hooks/
+│       ├── useClapDetection.ts
+│       ├── useVoiceLevel.ts
+│       └── useVoiceRecognition.ts
 ├── page.tsx
 ├── layout.tsx
 └── globals.css

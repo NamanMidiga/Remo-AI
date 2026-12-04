@@ -8,13 +8,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import makeWASocket, {
   DisconnectReason,
-  useMultiFileAuthState,
+  useMultiFileAuthState as loadMultiFileAuthState,
 } from '@whiskeysockets/baileys';
 import P from 'pino';
 import qrcodeTerminal from 'qrcode-terminal';
 
 const SESSION_DIR = path.join(process.cwd(), '.whatsapp-session');
-const AUTH_DIR = path.join(SESSION_DIR, 'auth');
 
 async function reconnect() {
   console.log('\n');
@@ -46,7 +45,7 @@ async function reconnect() {
 
   console.log('\n🔄 Starting WhatsApp connection...\n');
 
-  const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
+  const { state, saveCreds } = await loadMultiFileAuthState(SESSION_DIR);
 
   const sock = makeWASocket({
     auth: state,
@@ -82,7 +81,7 @@ async function reconnect() {
     }
 
     if (connection === 'close') {
-      const statusCode = (lastDisconnect?.error as any)?.output?.statusCode;
+      const statusCode = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       if (statusCode === DisconnectReason.loggedOut) {
         console.log('❌ Logged out, please run the script again');
         process.exit(1);

@@ -46,8 +46,8 @@ export async function initializeServices() {
   }
 }
 
-// Auto-initialize when module is imported
-if (typeof window === 'undefined') {
-  // Only run on server-side
+// Auto-initialize when module is imported (skip during Next.js build phase)
+if (typeof window === 'undefined' && process.env.NEXT_PHASE !== 'phase-production-build') {
+  // Only run on server-side runtime
   initializeServices().catch(console.error);
 }

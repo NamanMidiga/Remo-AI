@@ -35,10 +35,33 @@ export async function POST(request: NextRequest) {
   try {
     const { latitude, longitude, location } = await request.json();
 
-    // Default to New York if no coordinates provided
-    const lat = latitude || 40.7128;
-    const lon = longitude || -74.0060;
-    const locationName = location || 'New York';
+    let lat = typeof latitude === 'number' ? latitude : undefined;
+    let lon = typeof longitude === 'number' ? longitude : undefined;
+    let locationName = location || 'New York';
+
+    if ((lat === undefined || lon === undefined) && location) {
+      try {
+        const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=en&format=json`;
+        const geoRes = await fetch(geoUrl);
+        if (geoRes.ok) {
+          const geoData = await geoRes.json() as {
+            results?: Array<{ latitude: number; longitude: number; name?: string }>;
+          };
+          const first = geoData.results?.[0];
+          if (first) {
+            lat = first.latitude;
+            lon = first.longitude;
+            locationName = first.name || location;
+          }
+        }
+      } catch (geoError) {
+        console.warn('⚠️ Geocoding failed, falling back to default coordinates:', geoError);
+      }
+    }
+
+    // Default to New York if no coordinates or geocode match found
+    lat = lat ?? 40.7128;
+    lon = lon ?? -74.0060;
 
     console.log(`📍 Fetching weather for ${locationName} (${lat}, ${lon})`);
 
