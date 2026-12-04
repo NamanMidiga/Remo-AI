@@ -1,10 +1,6 @@
 # Remo AI - Voice-First AI Assistant
 
-Remo AI is a voice-first assistant built with Next.js. It combines real-time speech input, multilingual translation, music and video automations, social messaging integrations, and deployment tooling in one app.
-
-## What changed
-
-This repository now keeps its documentation in one place: this README. All other top-level Markdown files were merged into this file and removed from the repo.
+Remo AI is a voice-first assistant built with Next.js. Run it on your own computer with credentials for the integrations you choose to enable. It does not require a hosted Remo AI website.
 
 ## Core Features
 
@@ -19,21 +15,19 @@ This repository now keeps its documentation in one place: this README. All other
 - WhatsApp automation with Baileys
 - Instagram and LinkedIn setup guidance
 - Video generation workflows, including free video support and Pexels-backed assets
-- Render deployment and production readiness notes
-- Security audit and verification guidance
 
 ## Setup
 
 ### Prerequisites
 
-- Node.js 18+ and npm
-- A `.env.local` file with the credentials for the integrations you want to use
+- Node.js 20.9+ and npm
+- Credentials for any integrations you want to use
 
 ### Install
 
 ```bash
-git clone <repo-url>
-cd remo-ai
+git clone https://github.com/NamanMidiga/Remo-AI.git
+cd Remo-AI
 npm install
 cp .env.example .env.local
 ```
@@ -47,11 +41,11 @@ npm run start
 npm run lint
 ```
 
-Open `http://localhost:3000` after starting the dev server.
+Open `http://127.0.0.1:3000` after starting the dev server. The server binds to loopback, so it is not exposed to your local network.
 
 ## Environment Variables
 
-Use the variables needed by the integrations you enable (see `.env.example` for the full list):
+Add only the credentials for integrations you enable to `.env.local`. That file is ignored by Git and stays on your computer. Never commit or share it.
 
 ```env
 GROQ_API_KEY=your_groq_api_key
@@ -123,16 +117,16 @@ Video generation documentation now lives here too, including free video generati
 
 WhatsApp, Instagram, LinkedIn, and connected account setup notes were combined into this file. WhatsApp uses Baileys, and the social docs also cover account linking, developer-role issues, and Instagram Graph API setup.
 
-### Deployment and Readiness
+### Local Use and Data
 
-Deployment notes for localhost, Render, verification, and production readiness are now included here. Security audit guidance was also kept in the consolidated documentation set.
+The app and its API routes run on your computer. Features that call third-party providers send requests to those providers using your credentials. OAuth redirect URLs should point to the local callback URLs shown in `.env.example`; do not configure a public Remo AI host.
 
 ## Troubleshooting
 
 - Microphone problems usually mean browser permission, HTTPS, or device access issues
 - Spotify problems usually mean a bad refresh token, missing device, or account permission issue
 - Translation problems usually mean invalid language codes or connectivity issues
-- Deployment issues usually mean missing environment variables or a failed build
+- Integration issues usually mean missing credentials or an incorrect local OAuth callback URL
 
 ## Technologies Used
 
@@ -192,7 +186,7 @@ The following files were merged into this README and removed from the repository
 | YouTube | YOUTUBE_SETUP.md, YOUTUBE_OAUTH_SETUP.md, YOUTUBE_OAUTH_COMPLETE.md, YOUTUBE_INTEGRATION_COMPLETE.md, YOUTUBE_UPLOAD_QUICK_START.md, YOUR_YOUTUBE_VIDEO.md |
 | Video generation | COMPLETE_FREE_VIDEO_SETUP.md, FREE_VIDEO_GENERATION.md, PEXELS_API_CONFIGURED.md, QUICK_START_FREE_VIDEOS.md, QUICK_START_VIDEO_API.md, SETUP_COMPLETE_VIDEO_API.md, TEST_RESULTS_ML_VIDEO.md, VIDEO_API_INTEGRATION.md, VIDEO_GENERATION_COMPLETE.md |
 | Social automation and connected accounts | ACCOUNT_CONNECTIONS.md, FIX_DEVELOPER_ROLE.md, INSTAGRAM_FIX_GUIDE.md, INSTAGRAM_GRAPH_API_SETUP.md, LINKEDIN_SETUP.md, SOCIAL_MEDIA_COMPLETE.md, SOCIAL_MEDIA_FEATURE.md, SOCIAL_MEDIA_SETUP.md, SOCIAL_QUICK_START.md, WHATSAPP_CALLING_GUIDE.md, WHATSAPP_FEATURE_DEVELOPMENT.md, WHATSAPP_INSTAGRAM_SETUP.md, WHATSAPP_READY.md, WHATSAPP_TEST_SUCCESS.md |
-| Deployment, hosting, and security | DEPLOY_NOW.md, DEPLOY_SUMMARY.md, DEPLOYMENT_COMPLETE.md, DEPLOYMENT_FLOWCHART.md, DEPLOYMENT_STEPS.md, DEPLOYMENT_VERIFICATION.md, FINAL_DEPLOYMENT_GUIDE.md, LOCALHOST_READY.md, RENDER_DEPLOYMENT.md, RENDER_READY.md, SECURITY_AUDIT.md |
+| Local setup and security | LOCALHOST_READY.md, SECURITY_AUDIT.md |
 
 ## License
 
